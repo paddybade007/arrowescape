@@ -1,0 +1,2 @@
+# Rainbow Knots – Rope Escape
+Open in Android Studio with JDK 17 and SDK 35; sync Gradle and run. Wrapper included. Drag bottom knots to swap and match numbered top knots. 500 deterministic levels, rope count increases every 50 levels; difficulty is not strictly monotonic. Retry free. Original vector icon, procedural graphics and Android-generated tones. Android build and device performance not verified; pure Java solver verifies 500 levels within move budgets, not human timing. No APK included.

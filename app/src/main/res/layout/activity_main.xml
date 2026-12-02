@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#EEF0FC">
+
+    <!-- 3D OpenGL ES SurfaceView for Rope Physics Rendering -->
+    <android.opengl.GLSurfaceView
+        android:id="@+id/gl_surface_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- TOP HUD OVERLAY -->
+    <LinearLayout
+        android:id="@+id/top_hud"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="10dp"
+        android:paddingTop="18dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="8dp">
+
+        <!-- Coin Balance Pill (Left) -->
+        <LinearLayout
+            android:id="@+id/coin_container"
+            android:layout_width="wrap_content"
+            android:layout_height="38dp"
+            android:background="@drawable/bg_coin_pill"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="5dp"
+            android:paddingEnd="9dp"
+            android:elevation="4dp">
+
+            <ImageView
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:src="@drawable/ic_coin" />
+
+            <TextView
+                android:id="@+id/txt_coins"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="5dp"
+                android:text="90"
+                android:textColor="#1E293B"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Level Badge & Timer Container (Center) -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <!-- Level Badge -->
+            <TextView
+                android:id="@+id/txt_level_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_level_badge"
+                android:paddingLeft="10dp"
+                android:paddingTop="5dp"
+                android:paddingRight="10dp"
+                android:paddingBottom="8dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Level 6"
+                android:textColor="#475569"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:elevation="2dp" />
+
+            <!-- Timer Panel (Visible on timer levels) -->
+            <LinearLayout
+                android:id="@+id/timer_panel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_timer_panel"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="7dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="7dp"
+                android:paddingBottom="4dp"
+                android:visibility="gone"
+                android:elevation="4dp">
+
+                <ImageView
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:src="@drawable/ic_clock" />
+
+                <TextView
+                    android:id="@+id/txt_timer"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:text="03:00"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Right Side Action Buttons (Restart & Settings) -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <!-- Settings Button -->
+            <ImageButton
+                android:id="@+id/btn_settings"
+                android:layout_width="48dp"
+                android:layout_height="44dp"
+                android:background="@drawable/bg_blue_btn"
+                android:contentDescription="Settings"
+                android:padding="13dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_settings"
+                android:elevation="4dp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/bottom_actions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_alignParentBottom="true"
+        android:layout_marginStart="14dp"
+        android:layout_marginEnd="14dp"
+        android:layout_marginBottom="14dp"
+        android:background="@drawable/bg_bottom_bar"
+        android:baselineAligned="false"
+        android:elevation="4dp"
+        android:orientation="horizontal"
+        android:padding="6dp">
+
+        <Button
+            android:id="@+id/btn_levels"
+            style="@style/BottomActionButton"
+            android:drawableTop="@drawable/ic_levels"
+            android:text="Levels" />
+
+        <Button
+            android:id="@+id/btn_undo"
+            style="@style/BottomActionButton"
+            android:layout_marginStart="5dp"
+            android:drawableTop="@drawable/ic_undo"
+            android:text="Undo"
+            android:enabled="false"
+            android:alpha="0.58" />
+
+        <Button
+            android:id="@+id/btn_restart"
+            style="@style/BottomActionButton"
+            android:layout_marginStart="5dp"
+            android:drawableTop="@drawable/ic_restart"
+            android:text="Restart" />
+
+        <Button
+            android:id="@+id/btn_theme"
+            style="@style/BottomActionButton"
+            android:layout_marginStart="5dp"
+            android:drawableTop="@drawable/ic_theme"
+            android:text="Theme" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/startup_loader"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#EEF0FC"
+        android:clickable="true"
+        android:elevation="8dp"
+        android:importantForAccessibility="no">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="24dp">
+
+            <ImageView
+                android:id="@+id/startup_logo"
+                android:layout_width="96dp"
+                android:layout_height="96dp"
+                android:contentDescription="@null"
+                android:src="@mipmap/ic_launcher" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:text="Rope Escape"
+                android:textColor="#273653"
+                android:textSize="26sp"
+                android:textStyle="bold" />
+
+            <ProgressBar
+                android:id="@+id/startup_progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="136dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:importantForAccessibility="no"
+                android:indeterminate="false"
+                android:max="100"
+                android:progressBackgroundTint="#D4DBF4"
+                android:progressTint="#4F46E5" />
+        </LinearLayout>
+    </FrameLayout>
+</RelativeLayout>

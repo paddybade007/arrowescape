@@ -1,0 +1,179 @@
+[
+  {
+    "levelNumber": 1,
+    "gridRows": 3,
+    "gridCols": 3,
+    "timerSeconds": 0,
+    "rewardCoins": 30,
+    "hiddenSlots": [],
+    "fixedAnchors": [],
+    "movableAnchors": [
+      { "id": "m1", "row": 0, "col": 0, "color": "#00E676" },
+      { "id": "m2", "row": 2, "col": 2, "color": "#00E676" },
+      { "id": "m3", "row": 0, "col": 2, "color": "#F472B6" },
+      { "id": "m4", "row": 2, "col": 0, "color": "#F472B6" }
+    ],
+    "ropes": [
+      { "id": "r1", "startAnchorId": "m1", "endAnchorId": "m2", "color": "#00E676", "initialZOffset": 0.08 },
+      { "id": "r2", "startAnchorId": "m3", "endAnchorId": "m4", "color": "#F472B6", "initialZOffset": 0.02 }
+    ]
+  },
+  {
+    "levelNumber": 2,
+    "gridRows": 4,
+    "gridCols": 4,
+    "timerSeconds": 0,
+    "rewardCoins": 40,
+    "hiddenSlots": ["0,0", "0,3", "3,0", "3,3"],
+    "fixedAnchors": [],
+    "movableAnchors": [
+      { "id": "m1", "row": 0, "col": 1, "color": "#06B6D4" },
+      { "id": "m2", "row": 3, "col": 2, "color": "#06B6D4" },
+      { "id": "m3", "row": 1, "col": 3, "color": "#F59E0B" },
+      { "id": "m4", "row": 2, "col": 0, "color": "#F59E0B" }
+    ],
+    "ropes": [
+      { "id": "r1", "startAnchorId": "m1", "endAnchorId": "m2", "color": "#06B6D4", "initialZOffset": 0.08 },
+      { "id": "r2", "startAnchorId": "m3", "endAnchorId": "m4", "color": "#F59E0B", "initialZOffset": 0.02 }
+    ]
+  },
+  {
+    "levelNumber": 3,
+    "gridRows": 4,
+    "gridCols": 4,
+    "timerSeconds": 0,
+    "rewardCoins": 50,
+    "hiddenSlots": [],
+    "fixedAnchors": [],
+    "movableAnchors": [
+      { "id": "m1", "row": 0, "col": 1, "color": "#00E676" },
+      { "id": "m2", "row": 3, "col": 1, "color": "#00E676" },
+      { "id": "m3", "row": 0, "col": 2, "color": "#F472B6" },
+      { "id": "m4", "row": 3, "col": 2, "color": "#F472B6" },
+      { "id": "m5", "row": 1, "col": 0, "color": "#3B82F6" },
+      { "id": "m6", "row": 2, "col": 3, "color": "#3B82F6" }
+    ],
+    "ropes": [
+      { "id": "r1", "startAnchorId": "m1", "endAnchorId": "m2", "color": "#00E676", "initialZOffset": 0.08 },
+      { "id": "r2", "startAnchorId": "m3", "endAnchorId": "m4", "color": "#F472B6", "initialZOffset": 0.04 },
+      { "id": "r3", "startAnchorId": "m5", "endAnchorId": "m6", "color": "#3B82F6", "initialZOffset": 0.02 }
+    ]
+  },
+  {
+    "levelNumber": 4,
+    "gridRows": 5,
+    "gridCols": 4,
+    "timerSeconds": 0,
+    "rewardCoins": 60,
+    "hiddenSlots": ["0,0", "0,3"],
+    "fixedAnchors": [],
+    "movableAnchors": [
+      { "id": "m1", "row": 0, "col": 1, "color": "#00E676" },
+      { "id": "m2", "row": 4, "col": 2, "color": "#00E676" },
+      { "id": "m3", "row": 1, "col": 0, "color": "#F472B6" },
+      { "id": "m4", "row": 3, "col": 3, "color": "#F472B6" },
+      { "id": "m5", "row": 0, "col": 2, "color": "#06B6D4" },
+      { "id": "m6", "row": 4, "col": 1, "color": "#06B6D4" }
+    ],
+    "ropes": [
+      { "id": "r1", "startAnchorId": "m1", "endAnchorId": "m2", "color": "#00E676", "initialZOffset": 0.10 },
+      { "id": "r2", "startAnchorId": "m3", "endAnchorId": "m4", "color": "#F472B6", "initialZOffset": 0.06 },
+      { "id": "r3", "startAnchorId": "m5", "endAnchorId": "m6", "color": "#06B6D4", "initialZOffset": 0.02 }
+    ]
+  },
+  {
+    "levelNumber": 5,
+    "gridRows": 5,
+    "gridCols": 5,
+    "timerSeconds": 0,
+    "rewardCoins": 70,
+    "hiddenSlots": ["0,0", "0,4", "4,0", "4,4"],
+    "fixedAnchors": [],
+    "movableAnchors": [
+      { "id": "m1", "row": 0, "col": 1, "color": "#00E676" },
+      { "id": "m2", "row": 4, "col": 2, "color": "#00E676" },
+      { "id": "m3", "row": 0, "col": 3, "color": "#F472B6" },
+      { "id": "m4", "row": 4, "col": 3, "color": "#F472B6" },
+      { "id": "m5", "row": 1, "col": 0, "color": "#F59E0B" },
+      { "id": "m6", "row": 3, "col": 4, "color": "#F59E0B" },
+      { "id": "m7", "row": 2, "col": 0, "color": "#3B82F6" },
+      { "id": "m8", "row": 2, "col": 4, "color": "#3B82F6" }
+    ],
+    "ropes": [
+      { "id": "r1", "startAnchorId": "m1", "endAnchorId": "m2", "color": "#00E676", "initialZOffset": 0.12 },
+      { "id": "r2", "startAnchorId": "m3", "endAnchorId": "m4", "color": "#F472B6", "initialZOffset": 0.08 },
+      { "id": "r3", "startAnchorId": "m5", "endAnchorId": "m6", "color": "#F59E0B", "initialZOffset": 0.04 },
+      { "id": "r4", "startAnchorId": "m7", "endAnchorId": "m8", "color": "#3B82F6", "initialZOffset": 0.01 }
+    ]
+  },
+  {
+    "levelNumber": 6,
+    "gridRows": 5,
+    "gridCols": 5,
+    "timerSeconds": 0,
+    "rewardCoins": 90,
+    "hiddenSlots": ["0,0", "0,4", "4,0", "4,4"],
+    "fixedAnchors": [
+      { "id": "f1", "row": 1, "col": 4 },
+      { "id": "f2", "row": 2, "col": 0 }
+    ],
+    "movableAnchors": [
+      { "id": "m1", "row": 0, "col": 1, "color": "#00E676" },
+      { "id": "m2", "row": 4, "col": 2, "color": "#00E676" },
+      { "id": "m3", "row": 0, "col": 2, "color": "#F472B6" },
+      { "id": "m4", "row": 4, "col": 3, "color": "#F472B6" },
+      { "id": "m5", "row": 1, "col": 1, "color": "#F472B6" },
+      { "id": "m6", "row": 2, "col": 3, "color": "#F472B6" },
+      { "id": "m7", "row": 2, "col": 2, "color": "#06B6D4" },
+      { "id": "m8", "row": 3, "col": 4, "color": "#F59E0B" },
+      { "id": "m9", "row": 2, "col": 4, "color": "#3B82F6" },
+      { "id": "m10", "row": 4, "col": 1, "color": "#3B82F6" }
+    ],
+    "ropes": [
+      { "id": "r1", "startAnchorId": "m1", "endAnchorId": "m2", "color": "#00E676", "initialZOffset": 0.12 },
+      { "id": "r2", "startAnchorId": "m3", "endAnchorId": "m4", "color": "#F472B6", "initialZOffset": 0.10 },
+      { "id": "r3", "startAnchorId": "m5", "endAnchorId": "m6", "color": "#F472B6", "initialZOffset": 0.08 },
+      { "id": "r4", "startAnchorId": "m7", "endAnchorId": "f1", "color": "#06B6D4", "initialZOffset": 0.06 },
+      { "id": "r5", "startAnchorId": "f2", "endAnchorId": "m8", "color": "#F59E0B", "initialZOffset": 0.04 },
+      { "id": "r6", "startAnchorId": "m9", "endAnchorId": "m10", "color": "#3B82F6", "initialZOffset": 0.02 }
+    ]
+  },
+  {
+    "levelNumber": 7,
+    "gridRows": 6,
+    "gridCols": 5,
+    "timerSeconds": 60,
+    "rewardCoins": 120,
+    "hiddenSlots": ["0,0", "0,4", "5,0", "5,4"],
+    "fixedAnchors": [
+      { "id": "f1", "row": 1, "col": 1 },
+      { "id": "f2", "row": 2, "col": 1 },
+      { "id": "f3", "row": 3, "col": 1 },
+      { "id": "f4", "row": 5, "col": 3 }
+    ],
+    "movableAnchors": [
+      { "id": "m1", "row": 1, "col": 2, "color": "#F472B6" },
+      { "id": "m2", "row": 0, "col": 3, "color": "#F472B6" },
+      { "id": "m3", "row": 5, "col": 1, "color": "#00E676" },
+      { "id": "m4", "row": 1, "col": 4, "color": "#00E676" },
+      { "id": "m5", "row": 3, "col": 0, "color": "#00E676" },
+      { "id": "m6", "row": 5, "col": 2, "color": "#00E676" },
+      { "id": "m7", "row": 2, "col": 0, "color": "#3B82F6" },
+      { "id": "m8", "row": 1, "col": 3, "color": "#06B6D4" },
+      { "id": "m9", "row": 1, "col": 0, "color": "#06B6D4" },
+      { "id": "m10", "row": 4, "col": 0, "color": "#F59E0B" },
+      { "id": "m11", "row": 4, "col": 4, "color": "#F59E0B" },
+      { "id": "m12", "row": 2, "col": 4, "color": "#F472B6" }
+    ],
+    "ropes": [
+      { "id": "r1", "startAnchorId": "m1", "endAnchorId": "m2", "color": "#F472B6", "initialZOffset": 0.14 },
+      { "id": "r2", "startAnchorId": "m3", "endAnchorId": "m5", "color": "#00E676", "initialZOffset": 0.12 },
+      { "id": "r3", "startAnchorId": "m4", "endAnchorId": "m6", "color": "#00E676", "initialZOffset": 0.10 },
+      { "id": "r4", "startAnchorId": "m7", "endAnchorId": "f1", "color": "#3B82F6", "initialZOffset": 0.08 },
+      { "id": "r5", "startAnchorId": "f2", "endAnchorId": "m9", "color": "#06B6D4", "initialZOffset": 0.06 },
+      { "id": "r6", "startAnchorId": "f3", "endAnchorId": "m12", "color": "#F472B6", "initialZOffset": 0.04 },
+      { "id": "r7", "startAnchorId": "m10", "endAnchorId": "m11", "color": "#F59E0B", "initialZOffset": 0.02 },
+      { "id": "r8", "startAnchorId": "f4", "endAnchorId": "m8", "color": "#06B6D4", "initialZOffset": 0.01 }
+    ]
+  }
+]
