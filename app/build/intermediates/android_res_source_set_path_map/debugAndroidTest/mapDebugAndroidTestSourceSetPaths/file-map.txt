@@ -1,0 +1,6 @@
+com.paddy.arrowescape.test.app-androidTest-0 D:\projects\ArrowPuzzle\app\build\generated\res\resValues\androidTest\debug
+com.paddy.arrowescape.test.app-updated_navigation_xml-1 D:\projects\ArrowPuzzle\app\build\generated\updated_navigation_xml\debugAndroidTest
+com.paddy.arrowescape.test.app-packageDebugAndroidTestResources-2 D:\projects\ArrowPuzzle\app\build\intermediates\incremental\debugAndroidTest\packageDebugAndroidTestResources\merged.dir
+com.paddy.arrowescape.test.app-packageDebugAndroidTestResources-3 D:\projects\ArrowPuzzle\app\build\intermediates\incremental\debugAndroidTest\packageDebugAndroidTestResources\stripped.dir
+com.paddy.arrowescape.test.app-debugAndroidTest-4 D:\projects\ArrowPuzzle\app\build\intermediates\merged_res\debugAndroidTest\mergeDebugAndroidTestResources
+gradleHome-0 C:\Users\pradip bade\.gradle

@@ -1,0 +1,33 @@
+color:ic_launcher_background:2130771968 reachable from res/mipmap-anydpi-v26/ic_launcher.xml
+drawable:ic_bolt:2130837504 reachable from from dex
+drawable:ic_extra_life:2130837505 reachable from from dex
+drawable:ic_fit:2130837506 reachable from from dex
+drawable:ic_heart_empty:2130837507 reachable from from dex
+drawable:ic_heart_full:2130837508 reachable from from dex
+drawable:ic_hint:2130837509 reachable from from dex
+drawable:ic_home_award:2130837510 reachable from from dex
+drawable:ic_home_coin:2130837511 reachable from from dex
+drawable:ic_home_home:2130837512 reachable from from dex
+drawable:ic_home_levels:2130837513 reachable from from dex
+drawable:ic_home_missions:2130837514 reachable from from dex
+drawable:ic_home_play:2130837515 reachable from from dex
+drawable:ic_home_settings:2130837516 reachable from from dex
+drawable:ic_home_skin:2130837517 reachable from from dex
+drawable:ic_home_star:2130837518 reachable from from dex
+drawable:ic_home_trophy:2130837519 reachable from from dex
+drawable:ic_lock:2130837521 reachable from from dex
+drawable:ic_palette:2130837522 reachable from from dex
+drawable:ic_restart:2130837523 reachable from from dex
+mipmap:ic_launcher:2130903040 reachable from AndroidManifest.xml
+mipmap:ic_launcher_foreground:2130903041 reachable from res/mipmap-anydpi-v26/ic_launcher.xml
+mipmap:ic_launcher_round:2130903042 reachable from AndroidManifest.xml
+raw:arrow_escape_soft_swish:2130968576 reachable from from dex
+raw:arrow_wrong_move:2130968577 reachable from from dex
+raw:ui_achievement:2130968578 reachable from from dex
+raw:ui_click:2130968579 reachable from from dex
+raw:ui_coin:2130968580 reachable from from dex
+raw:ui_over:2130968581 reachable from from dex
+raw:ui_win:2130968582 reachable from from dex
+style:AppTheme:2131034112 reachable from AndroidManifest.xml
+drawable:ic_launcher_background:2130837520 is not reachable.
+drawable:icon:2130837524 is not reachable.

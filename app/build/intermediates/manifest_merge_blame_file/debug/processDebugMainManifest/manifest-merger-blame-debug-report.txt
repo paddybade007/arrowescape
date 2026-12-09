@@ -1,0 +1,59 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="com.paddy.arrowescape"
+4    android:versionCode="4"
+5    android:versionName="1.4" >
+6
+7    <uses-sdk
+7-->INJECTED
+8        android:minSdkVersion="24"
+8-->INJECTED
+9        android:targetSdkVersion="36" />
+9-->INJECTED
+10
+11    <uses-permission android:name="android.permission.VIBRATE" />
+11-->D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:70-130
+11-->D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:87-128
+12
+13    <application
+13-->D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:130-649
+14        android:allowBackup="false"
+14-->D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:312-339
+15        android:appCategory="game"
+15-->D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:143-169
+16        android:debuggable="true"
+17        android:extractNativeLibs="false"
+17-->INJECTED
+18        android:icon="@mipmap/ic_launcher"
+18-->D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:231-265
+19        android:label="Arrow Puzzle"
+19-->D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:202-230
+20        android:roundIcon="@mipmap/ic_launcher_round"
+20-->D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:266-311
+21        android:testOnly="true"
+22        android:theme="@style/AppTheme" >
+22-->D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:170-201
+23        <activity
+23-->D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:340-635
+24            android:name="com.paddy.arrowescape.MainActivity"
+24-->D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:350-378
+25            android:enableOnBackInvokedCallback="true"
+25-->D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:403-445
+26            android:exported="true"
+26-->D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:379-402
+27            android:screenOrientation="portrait" >
+27-->D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:446-482
+28            <intent-filter>
+28-->D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:483-624
+29                <action android:name="android.intent.action.MAIN" />
+29-->D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:498-549
+29-->D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:506-547
+30
+31                <category android:name="android.intent.category.LAUNCHER" />
+31-->D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:549-608
+31-->D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:559-606
+32            </intent-filter>
+33        </activity>
+34    </application>
+35
+36</manifest>

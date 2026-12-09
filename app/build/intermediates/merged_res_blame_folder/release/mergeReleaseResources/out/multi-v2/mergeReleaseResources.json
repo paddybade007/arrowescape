@@ -1,0 +1,43 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.paddy.arrowescape.app-release-5:/values_values.arsc.flat",
+            "map": [
+                {
+                    "source": "D:\\projects\\ArrowPuzzle\\app\\src\\main\\res\\values\\styles.xml",
+                    "from": {
+                        "startLines": "0",
+                        "startColumns": "11",
+                        "startOffsets": "11",
+                        "endColumns": "287",
+                        "endOffsets": "287"
+                    },
+                    "to": {
+                        "startLines": "3",
+                        "startColumns": "4",
+                        "startOffsets": "112",
+                        "endColumns": "280",
+                        "endOffsets": "388"
+                    }
+                },
+                {
+                    "source": "D:\\projects\\ArrowPuzzle\\app\\src\\main\\res\\values\\ic_launcher_background.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "57",
+                        "endColumns": "56",
+                        "endOffsets": "109"
+                    },
+                    "to": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "56",
+                        "endOffsets": "107"
+                    }
+                }
+            ]
+        }
+    ]
+}

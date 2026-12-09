@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<incidents format="6" by="lint 9.5.3" type="partial_results">
+    <map id="UnsafeIntentLaunch">
+            <map id="unprotected">
+                <entry
+                    name="com.paddy.arrowescape.MainActivity"
+                    boolean="true"/>
+            </map>
+    </map>
+    <map id="UnusedResources">
+        <location id="R.drawable.ic_launcher_background"
+            file="${:app*debug*MAIN*sourceProvider*0*resDir*0}/drawable/ic_launcher_background.xml"
+            line="2"
+            column="1"
+            startOffset="40"
+            endLine="74"
+            endColumn="10"
+            endOffset="4939"/>
+        <location id="R.drawable.icon"
+            file="${:app*debug*MAIN*sourceProvider*0*resDir*0}/drawable/icon.xml"
+            line="1"
+            column="1"
+            startOffset="0"
+            endLine="1"
+            endColumn="519"
+            endOffset="518"/>
+        <entry
+            name="model"
+            string="color[ic_launcher_background(U)],drawable[icon(D),ic_bolt(U),ic_extra_life(U),ic_fit(U),ic_heart_empty(U),ic_heart_full(U),ic_hint(U),ic_home_award(U),ic_home_coin(U),ic_home_home(U),ic_home_levels(U),ic_home_missions(U),ic_home_play(U),ic_home_settings(U),ic_home_skin(U),ic_home_star(U),ic_home_trophy(U),ic_launcher_background(D),ic_lock(U),ic_palette(U),ic_restart(U)],mipmap[ic_launcher(U),ic_launcher_round(U),ic_launcher_foreground(U)],raw[arrow_escape_soft_swish(U),arrow_wrong_move(U),ui_achievement(U),ui_click(U),ui_coin(U),ui_over(U),ui_win(U)],style[AppTheme(U)];16^0^18,17^0^18;;;"/>
+    </map>
+
+</incidents>

@@ -1,0 +1,7 @@
+com.paddy.arrowescape.app-pngs-0 D:\projects\ArrowPuzzle\app\build\generated\res\pngs\release
+com.paddy.arrowescape.app-resValues-1 D:\projects\ArrowPuzzle\app\build\generated\res\resValues\release
+com.paddy.arrowescape.app-packageReleaseResources-2 D:\projects\ArrowPuzzle\app\build\intermediates\incremental\release\packageReleaseResources\merged.dir
+com.paddy.arrowescape.app-packageReleaseResources-3 D:\projects\ArrowPuzzle\app\build\intermediates\incremental\release\packageReleaseResources\stripped.dir
+com.paddy.arrowescape.app-release-4 D:\projects\ArrowPuzzle\app\build\intermediates\merged_res\release\mergeReleaseResources
+com.paddy.arrowescape.app-main-5 D:\projects\ArrowPuzzle\app\src\main\res
+com.paddy.arrowescape.app-release-6 D:\projects\ArrowPuzzle\app\src\release\res

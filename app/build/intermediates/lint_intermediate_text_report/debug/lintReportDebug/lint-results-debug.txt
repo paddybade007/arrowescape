@@ -1,0 +1,203 @@
+D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1: Warning: Attribute appCategory is only used in API level 26 and higher (current min is 24) [UnusedAttribute]
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"><uses-permission android:name="android.permission.VIBRATE"/><application android:appCategory="game" android:theme="@style/AppTheme" android:label="Arrow Puzzle" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:allowBackup="false"><activity android:name=".MainActivity" android:exported="true" android:enableOnBackInvokedCallback="true" android:screenOrientation="portrait"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>
+                                                                                                                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1: Warning: Attribute enableOnBackInvokedCallback is only used in API level 33 and higher (current min is 24) [UnusedAttribute]
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"><uses-permission android:name="android.permission.VIBRATE"/><application android:appCategory="game" android:theme="@style/AppTheme" android:label="Arrow Puzzle" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:allowBackup="false"><activity android:name=".MainActivity" android:exported="true" android:enableOnBackInvokedCallback="true" android:screenOrientation="portrait"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>
+                                                                                                                                                                                                                                                                                                                                                                                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "UnusedAttribute":
+   This check finds attributes set in XML files that were introduced in a
+   version newer than the oldest version targeted by your application (with
+   the minSdkVersion attribute).
+
+   This is not an error; the application will simply ignore the attribute.
+   However, if the attribute is important to the appearance or functionality
+   of your application, you should consider finding an alternative way to
+   achieve the same result with only available attributes, and then you can
+   optionally create a copy of the layout in a layout-vNN folder which will be
+   used on API NN or higher where you can take advantage of the newer
+   attribute.
+
+   Note: This check does not only apply to attributes. For example, some tags
+   can be unused too, such as the new <tag> element in layouts introduced in
+   API 21.
+
+D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1: Warning: Expecting android:screenOrientation="unspecified" or "fullSensor" for this activity so the user can use the application in any orientation and provide a great experience on Chrome OS devices [LockedOrientationActivity]
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"><uses-permission android:name="android.permission.VIBRATE"/><application android:appCategory="game" android:theme="@style/AppTheme" android:label="Arrow Puzzle" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:allowBackup="false"><activity android:name=".MainActivity" android:exported="true" android:enableOnBackInvokedCallback="true" android:screenOrientation="portrait"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "LockedOrientationActivity":
+   The <activity> element should not be locked to any orientation so that
+   users can take advantage of the multi-window environments and larger
+   screens available on Android. To fix the issue, consider declaring the
+   corresponding activity element with `screenOrientation="unspecified"`or
+   fullSensor attribute.
+
+   https://developer.android.com/topic/arc/window-management
+
+D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1: Warning: Fixed screen orientations will be ignored in most cases, starting from Android 16. Android is moving toward a model where apps are expected to adapt to various orientations, display sizes, and aspect ratios. [DiscouragedApi]
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"><uses-permission android:name="android.permission.VIBRATE"/><application android:appCategory="game" android:theme="@style/AppTheme" android:label="Arrow Puzzle" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:allowBackup="false"><activity android:name=".MainActivity" android:exported="true" android:enableOnBackInvokedCallback="true" android:screenOrientation="portrait"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "DiscouragedApi":
+   Discouraged APIs are allowed and are not deprecated, but they may be unfit
+   for common use (e.g. due to slow performance or subtle behavior).
+
+D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1: Warning: The attribute android:allowBackup is deprecated from Android 12 and higher and may be removed in future versions. Consider adding the attribute android:dataExtractionRules specifying an @xml resource which configures cloud backups and device transfers on Android 12 and higher. [DataExtractionRules]
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"><uses-permission android:name="android.permission.VIBRATE"/><application android:appCategory="game" android:theme="@style/AppTheme" android:label="Arrow Puzzle" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:allowBackup="false"><activity android:name=".MainActivity" android:exported="true" android:enableOnBackInvokedCallback="true" android:screenOrientation="portrait"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>
+                                                                                                                                                                                                                                                                                                                                            ~~~~~
+
+   Explanation for issues of type "DataExtractionRules":
+   Before Android 12, the attributes android:allowBackup and
+   android:fullBackupContent were used to configure all forms of backup,
+   including cloud backups, device-to-device transfers and adb backup.
+
+   In Android 12 and higher, these attributes have been deprecated and will
+   only apply to cloud backups. You should instead use the attribute
+   android:dataExtractionRules, specifying an @xml resource that configures
+   which files to back up, for cloud backups and for device-to-device
+   transfers, separately. If your minSdkVersion supports older versions,
+   you'll still want to specify an android:fullBackupContent resource if the
+   default behavior is not right for your app.
+
+   https://developer.android.com/about/versions/12/backup-restore#xml-changes
+   https://goo.gle/DataExtractionRules
+
+D:\projects\ArrowPuzzle\app\src\main\res\drawable\ic_launcher_background.xml:2: Warning: The resource R.drawable.ic_launcher_background appears to be unused [UnusedResources]
+<vector
+^
+D:\projects\ArrowPuzzle\app\src\main\res\drawable\icon.xml:1: Warning: The resource R.drawable.icon appears to be unused [UnusedResources]
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"><path android:fillColor="#14182D" android:pathData="M0,0H108V108H0Z"/><path android:strokeColor="#00E5FF" android:strokeWidth="6" android:strokeLineJoin="round" android:pathData="M15,90V20H80V45H40V65H90 M78,53L90,65L78,77"/><path android:strokeColor="#FF42DA" android:strokeWidth="5" android:pathData="M25,90H65V80H48 M57,72L48,80L57,88"/></vector>
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "UnusedResources":
+   Unused resources make applications larger and slow down builds.
+
+
+   The unused resource check can ignore tests. If you want to include
+   resources that are only referenced from tests, consider packaging them in a
+   test source set instead.
+
+   You can include test sources in the unused resource check by setting the
+   system property lint.unused-resources.include-tests=true, and to exclude
+   them (usually for performance reasons), use
+   lint.unused-resources.exclude-tests=true.
+
+   Available options:
+
+   **skip-libraries** (default is true):
+   Whether the unused resource check should skip reporting unused resources in libraries.
+
+   Many libraries will declare resources that are part of the library surface; other modules depending on the library will also reference the resources. To avoid reporting all these resources as unused (in the context of a library), the unused resource check normally skips reporting unused resources in libraries. Instead, run the unused resource check on the consuming app module (along with `checkDependencies=true`).
+
+   However, there are cases where you want to check that all the resources declared in a library are used; in that case, you can disable the skip option.
+
+   To configure this option, use a `lint.xml` file with an <option> like this:
+
+   ```xml
+   <lint>
+       <issue id="UnusedResources">
+           <option name="skip-libraries" value="true" />
+       </issue>
+   </lint>
+   ```
+
+D:\projects\ArrowPuzzle\app\src\main\java\com\paddy\arrowescape\GameEffects.java:11: Warning: Custom view GameEffects is missing constructor used by tools: (Context) or (Context,AttributeSet) or (Context,AttributeSet,int) [ViewConstructor]
+final class GameEffects extends View {
+            ~~~~~~~~~~~
+D:\projects\ArrowPuzzle\app\src\main\java\com\paddy\arrowescape\ThemePreviewView.java:12: Warning: Custom view ThemePreviewView is missing constructor used by tools: (Context) or (Context,AttributeSet) or (Context,AttributeSet,int) [ViewConstructor]
+final class ThemePreviewView extends View {
+            ~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "ViewConstructor":
+   Some layout tools (such as the Android layout editor) need to find a
+   constructor with one of the following signatures:
+   * View(Context context)
+   * View(Context context, AttributeSet attrs)
+   * View(Context context, AttributeSet attrs, int defStyle)
+
+   If your custom view needs to perform initialization which does not apply
+   when used in a layout editor, you can surround the given code with a check
+   to see if View#isInEditMode() is false, since that method will return false
+   at runtime but true within a user interface editor.
+
+D:\projects\ArrowPuzzle\app\src\main\java\com\paddy\arrowescape\MainActivity.java:2020: Warning: Board#onTouchEvent should call Board#performClick when a click is detected [ClickableViewAccessibility]
+    public boolean onTouchEvent(MotionEvent event) {
+                   ~~~~~~~~~~~~
+
+   Explanation for issues of type "ClickableViewAccessibility":
+   If a View that overrides onTouchEvent or uses an OnTouchListener does not
+   also implement performClick and call it when clicks are detected, the View
+   may not handle accessibility actions properly. Logic handling the click
+   actions should ideally be placed in View#performClick as some accessibility
+   services invoke performClick when a click action should occur.
+
+D:\projects\ArrowPuzzle\app\src\main\java\com\paddy\arrowescape\MainActivity.java:833: Warning: Do not concatenate text displayed with setText. Use resource string with placeholders. [SetTextI18n]
+    remainingText.setText(remaining + " left");
+                          ~~~~~~~~~~~~~~~~~~~
+D:\projects\ArrowPuzzle\app\src\main\java\com\paddy\arrowescape\MainActivity.java:833: Warning: String literal in setText can not be translated. Use Android resources instead. [SetTextI18n]
+    remainingText.setText(remaining + " left");
+                                      ~~~~~~~
+D:\projects\ArrowPuzzle\app\src\main\java\com\paddy\arrowescape\MainActivity.java:835: Warning: Do not concatenate text displayed with setText. Use resource string with placeholders. [SetTextI18n]
+    walletText.setText(progress.coins() + " coins" + (shield ? " · Shield" : ""));
+                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\projects\ArrowPuzzle\app\src\main\java\com\paddy\arrowescape\MainActivity.java:835: Warning: String literal in setText can not be translated. Use Android resources instead. [SetTextI18n]
+    walletText.setText(progress.coins() + " coins" + (shield ? " · Shield" : ""));
+                                          ~~~~~~~~
+D:\projects\ArrowPuzzle\app\src\main\java\com\paddy\arrowescape\RecoveryDialog.java:183: Warning: Do not concatenate text displayed with setText. Use resource string with placeholders. [SetTextI18n]
+    private void showBalance(int amount) { coins.setText(amount + " coins"); }
+                                                         ~~~~~~~~~~~~~~~~~
+D:\projects\ArrowPuzzle\app\src\main\java\com\paddy\arrowescape\RecoveryDialog.java:183: Warning: String literal in setText can not be translated. Use Android resources instead. [SetTextI18n]
+    private void showBalance(int amount) { coins.setText(amount + " coins"); }
+                                                                  ~~~~~~~~
+D:\projects\ArrowPuzzle\app\src\main\java\com\paddy\arrowescape\ThemeSelectionDialog.java:85: Warning: String literal in setText can not be translated. Use Android resources instead. [SetTextI18n]
+        effectsSwitch.setText("Advanced visual effects");
+                              ~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\projects\ArrowPuzzle\app\src\main\java\com\paddy\arrowescape\ThemeSelectionDialog.java:167: Warning: Do not concatenate text displayed with setText. Use resource string with placeholders. [SetTextI18n]
+        modeButton.setText("Arrow style · " + draft.mode().label);
+                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\projects\ArrowPuzzle\app\src\main\java\com\paddy\arrowescape\ThemeSelectionDialog.java:167: Warning: String literal in setText can not be translated. Use Android resources instead. [SetTextI18n]
+        modeButton.setText("Arrow style · " + draft.mode().label);
+                           ~~~~~~~~~~~~~~~~
+D:\projects\ArrowPuzzle\app\src\main\java\com\paddy\arrowescape\ThemeSelectionDialog.java:169: Warning: Do not concatenate text displayed with setText. Use resource string with placeholders. [SetTextI18n]
+        colorButton.setText("Arrow color · " + hex(draft.customColor()));
+                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\projects\ArrowPuzzle\app\src\main\java\com\paddy\arrowescape\ThemeSelectionDialog.java:169: Warning: String literal in setText can not be translated. Use Android resources instead. [SetTextI18n]
+        colorButton.setText("Arrow color · " + hex(draft.customColor()));
+                            ~~~~~~~~~~~~~~~~
+D:\projects\ArrowPuzzle\app\src\main\java\com\paddy\arrowescape\ThemeSelectionDialog.java:170: Warning: Do not concatenate text displayed with setText. Use resource string with placeholders. [SetTextI18n]
+        glowButton.setText("Glow · " + GameStyle.GLOWS[draft.glow()]);
+                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\projects\ArrowPuzzle\app\src\main\java\com\paddy\arrowescape\ThemeSelectionDialog.java:170: Warning: String literal in setText can not be translated. Use Android resources instead. [SetTextI18n]
+        glowButton.setText("Glow · " + GameStyle.GLOWS[draft.glow()]);
+                           ~~~~~~~~~
+D:\projects\ArrowPuzzle\app\src\main\java\com\paddy\arrowescape\ThemeSelectionDialog.java:185: Warning: Do not concatenate text displayed with setText. Use resource string with placeholders. [SetTextI18n]
+        unlockNotice.setText("Complete " + needed + " unique Classic levels to unlock.");
+                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\projects\ArrowPuzzle\app\src\main\java\com\paddy\arrowescape\ThemeSelectionDialog.java:185: Warning: String literal in setText can not be translated. Use Android resources instead. [SetTextI18n]
+        unlockNotice.setText("Complete " + needed + " unique Classic levels to unlock.");
+                             ~~~~~~~~~~~
+D:\projects\ArrowPuzzle\app\src\main\java\com\paddy\arrowescape\ThemeSelectionDialog.java:185: Warning: String literal in setText can not be translated. Use Android resources instead. [SetTextI18n]
+        unlockNotice.setText("Complete " + needed + " unique Classic levels to unlock.");
+                                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\projects\ArrowPuzzle\app\src\main\java\com\paddy\arrowescape\ThemeSelectionDialog.java:190: Warning: Do not concatenate text displayed with setText. Use resource string with placeholders. [SetTextI18n]
+            names[i].setText(name + (selected ? "  ✓" : "") + (owned ? "" : "\nClear " + 2 * i + " levels"));
+                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\projects\ArrowPuzzle\app\src\main\java\com\paddy\arrowescape\ThemeSelectionDialog.java:247: Warning: String literal in setText can not be translated. Use Android resources instead. [SetTextI18n]
+        note.setText("Arrow color adapts to the board for visibility.");
+                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "SetTextI18n":
+   When calling TextView#setText
+   * Never call Number#toString() to format numbers; it will not handle
+   fraction separators and locale-specific digits properly. Consider using
+   String#format with proper format specifications (%d or %f) instead.
+   * Do not pass a string literal (e.g. "Hello") to display text. Hardcoded
+   text can not be properly translated to other languages. Consider using
+   Android resource strings instead.
+   * Do not build messages by concatenating text chunks. Such messages can not
+   be properly translated.
+
+   https://developer.android.com/guide/topics/resources/localization.html
+
+0 errors, 28 warnings

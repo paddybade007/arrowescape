@@ -1,0 +1,315 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<incidents format="6" by="lint 9.5.3" type="incidents">
+
+    <incident
+        id="DiscouragedApi"
+        severity="warning"
+        message="Fixed screen orientations will be ignored in most cases, starting from Android 16. Android is moving toward a model where apps are expected to adapt to various orientations, display sizes, and aspect ratios.">
+        <show-url
+            description="Show https://developer.android.com/adaptive-apps"
+            url="https://developer.android.com/adaptive-apps"/>
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*manifest*0}"
+            line="1"
+            column="446"
+            startOffset="445"
+            endLine="1"
+            endColumn="482"
+            endOffset="481"/>
+    </incident>
+
+    <incident
+        id="ViewConstructor"
+        severity="warning"
+        message="Custom view `GameEffects` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/paddy/arrowescape/GameEffects.java"
+            line="11"
+            column="13"
+            startOffset="281"
+            endLine="11"
+            endColumn="24"
+            endOffset="292"/>
+    </incident>
+
+    <incident
+        id="ViewConstructor"
+        severity="warning"
+        message="Custom view `ThemePreviewView` is missing constructor used by tools: `(Context)` or `(Context,AttributeSet)` or `(Context,AttributeSet,int)`">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/paddy/arrowescape/ThemePreviewView.java"
+            line="12"
+            column="13"
+            startOffset="299"
+            endLine="12"
+            endColumn="29"
+            endOffset="315"/>
+    </incident>
+
+    <incident
+        id="ClickableViewAccessibility"
+        severity="warning"
+        message="`Board#onTouchEvent` should call `Board#performClick` when a click is detected">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/paddy/arrowescape/MainActivity.java"
+            line="2020"
+            column="20"
+            startOffset="88527"
+            endLine="2020"
+            endColumn="32"
+            endOffset="88539"/>
+    </incident>
+
+    <incident
+        id="SetTextI18n"
+        severity="warning"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders.">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/paddy/arrowescape/MainActivity.java"
+            line="833"
+            column="27"
+            startOffset="37239"
+            endLine="833"
+            endColumn="46"
+            endOffset="37258"/>
+    </incident>
+
+    <incident
+        id="SetTextI18n"
+        severity="warning"
+        message="String literal in `setText` can not be translated. Use Android resources instead.">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/paddy/arrowescape/MainActivity.java"
+            line="833"
+            column="39"
+            startOffset="37251"
+            endLine="833"
+            endColumn="46"
+            endOffset="37258"/>
+    </incident>
+
+    <incident
+        id="SetTextI18n"
+        severity="warning"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders.">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/paddy/arrowescape/MainActivity.java"
+            line="835"
+            column="24"
+            startOffset="37388"
+            endLine="835"
+            endColumn="81"
+            endOffset="37445"/>
+    </incident>
+
+    <incident
+        id="SetTextI18n"
+        severity="warning"
+        message="String literal in `setText` can not be translated. Use Android resources instead.">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/paddy/arrowescape/MainActivity.java"
+            line="835"
+            column="43"
+            startOffset="37407"
+            endLine="835"
+            endColumn="51"
+            endOffset="37415"/>
+    </incident>
+
+    <incident
+        id="SetTextI18n"
+        severity="warning"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders.">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/paddy/arrowescape/RecoveryDialog.java"
+            line="183"
+            column="58"
+            startOffset="7601"
+            endLine="183"
+            endColumn="75"
+            endOffset="7618"/>
+    </incident>
+
+    <incident
+        id="SetTextI18n"
+        severity="warning"
+        message="String literal in `setText` can not be translated. Use Android resources instead.">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/paddy/arrowescape/RecoveryDialog.java"
+            line="183"
+            column="67"
+            startOffset="7610"
+            endLine="183"
+            endColumn="75"
+            endOffset="7618"/>
+    </incident>
+
+    <incident
+        id="SetTextI18n"
+        severity="warning"
+        message="String literal in `setText` can not be translated. Use Android resources instead.">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/paddy/arrowescape/ThemeSelectionDialog.java"
+            line="85"
+            column="31"
+            startOffset="3747"
+            endLine="85"
+            endColumn="56"
+            endOffset="3772"/>
+    </incident>
+
+    <incident
+        id="SetTextI18n"
+        severity="warning"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders.">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/paddy/arrowescape/ThemeSelectionDialog.java"
+            line="167"
+            column="28"
+            startOffset="7320"
+            endLine="167"
+            endColumn="65"
+            endOffset="7357"/>
+    </incident>
+
+    <incident
+        id="SetTextI18n"
+        severity="warning"
+        message="String literal in `setText` can not be translated. Use Android resources instead.">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/paddy/arrowescape/ThemeSelectionDialog.java"
+            line="167"
+            column="28"
+            startOffset="7320"
+            endLine="167"
+            endColumn="44"
+            endOffset="7336"/>
+    </incident>
+
+    <incident
+        id="SetTextI18n"
+        severity="warning"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders.">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/paddy/arrowescape/ThemeSelectionDialog.java"
+            line="169"
+            column="29"
+            startOffset="7489"
+            endLine="169"
+            endColumn="72"
+            endOffset="7532"/>
+    </incident>
+
+    <incident
+        id="SetTextI18n"
+        severity="warning"
+        message="String literal in `setText` can not be translated. Use Android resources instead.">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/paddy/arrowescape/ThemeSelectionDialog.java"
+            line="169"
+            column="29"
+            startOffset="7489"
+            endLine="169"
+            endColumn="45"
+            endOffset="7505"/>
+    </incident>
+
+    <incident
+        id="SetTextI18n"
+        severity="warning"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders.">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/paddy/arrowescape/ThemeSelectionDialog.java"
+            line="170"
+            column="28"
+            startOffset="7562"
+            endLine="170"
+            endColumn="69"
+            endOffset="7603"/>
+    </incident>
+
+    <incident
+        id="SetTextI18n"
+        severity="warning"
+        message="String literal in `setText` can not be translated. Use Android resources instead.">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/paddy/arrowescape/ThemeSelectionDialog.java"
+            line="170"
+            column="28"
+            startOffset="7562"
+            endLine="170"
+            endColumn="37"
+            endOffset="7571"/>
+    </incident>
+
+    <incident
+        id="SetTextI18n"
+        severity="warning"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders.">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/paddy/arrowescape/ThemeSelectionDialog.java"
+            line="185"
+            column="30"
+            startOffset="8624"
+            endLine="185"
+            endColumn="88"
+            endOffset="8682"/>
+    </incident>
+
+    <incident
+        id="SetTextI18n"
+        severity="warning"
+        message="String literal in `setText` can not be translated. Use Android resources instead.">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/paddy/arrowescape/ThemeSelectionDialog.java"
+            line="185"
+            column="30"
+            startOffset="8624"
+            endLine="185"
+            endColumn="41"
+            endOffset="8635"/>
+    </incident>
+
+    <incident
+        id="SetTextI18n"
+        severity="warning"
+        message="String literal in `setText` can not be translated. Use Android resources instead.">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/paddy/arrowescape/ThemeSelectionDialog.java"
+            line="185"
+            column="53"
+            startOffset="8647"
+            endLine="185"
+            endColumn="88"
+            endOffset="8682"/>
+    </incident>
+
+    <incident
+        id="SetTextI18n"
+        severity="warning"
+        message="Do not concatenate text displayed with `setText`. Use resource string with placeholders.">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/paddy/arrowescape/ThemeSelectionDialog.java"
+            line="190"
+            column="30"
+            startOffset="8925"
+            endLine="190"
+            endColumn="108"
+            endOffset="9003"/>
+    </incident>
+
+    <incident
+        id="SetTextI18n"
+        severity="warning"
+        message="String literal in `setText` can not be translated. Use Android resources instead.">
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*0}/com/paddy/arrowescape/ThemeSelectionDialog.java"
+            line="247"
+            column="22"
+            startOffset="11722"
+            endLine="247"
+            endColumn="71"
+            endOffset="11771"/>
+    </incident>
+
+</incidents>

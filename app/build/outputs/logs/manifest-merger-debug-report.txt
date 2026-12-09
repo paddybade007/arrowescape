@@ -1,0 +1,63 @@
+-- Merging decision tree log ---
+manifest
+ADDED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:1-660
+INJECTED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:1-660
+INJECTED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:1-660
+INJECTED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:1-660
+	package
+		INJECTED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml
+	android:versionName
+		INJECTED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml
+	android:versionCode
+		INJECTED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml
+	xmlns:android
+		ADDED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:11-69
+uses-permission#android.permission.VIBRATE
+ADDED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:70-130
+	android:name
+		ADDED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:87-128
+application
+ADDED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:130-649
+INJECTED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:130-649
+	android:extractNativeLibs
+		INJECTED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml
+	android:label
+		ADDED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:202-230
+	android:appCategory
+		ADDED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:143-169
+	android:roundIcon
+		ADDED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:266-311
+	android:icon
+		ADDED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:231-265
+	android:allowBackup
+		ADDED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:312-339
+	android:theme
+		ADDED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:170-201
+activity#com.paddy.arrowescape.MainActivity
+ADDED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:340-635
+	android:screenOrientation
+		ADDED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:446-482
+	android:exported
+		ADDED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:379-402
+	android:enableOnBackInvokedCallback
+		ADDED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:403-445
+	android:name
+		ADDED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:350-378
+intent-filter#action:name:android.intent.action.MAIN+category:name:android.intent.category.LAUNCHER
+ADDED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:483-624
+action#android.intent.action.MAIN
+ADDED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:498-549
+	android:name
+		ADDED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:506-547
+category#android.intent.category.LAUNCHER
+ADDED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:549-608
+	android:name
+		ADDED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml:1:559-606
+uses-sdk
+INJECTED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml reason: use-sdk injection requested
+INJECTED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml
+INJECTED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml
+	android:targetSdkVersion
+		INJECTED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml
+	android:minSdkVersion
+		INJECTED from D:\projects\ArrowPuzzle\app\src\main\AndroidManifest.xml

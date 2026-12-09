@@ -1,0 +1,10 @@
+com.paddy.arrowescape.app-pngs-0 D:\projects\ArrowPuzzle\app\build\generated\res\pngs\release
+com.paddy.arrowescape.app-resValues-1 D:\projects\ArrowPuzzle\app\build\generated\res\resValues\release
+com.paddy.arrowescape.app-updated_navigation_xml-2 D:\projects\ArrowPuzzle\app\build\generated\updated_navigation_xml\release
+com.paddy.arrowescape.app-packageReleaseResources-3 D:\projects\ArrowPuzzle\app\build\intermediates\incremental\release\packageReleaseResources\merged.dir
+com.paddy.arrowescape.app-packageReleaseResources-4 D:\projects\ArrowPuzzle\app\build\intermediates\incremental\release\packageReleaseResources\stripped.dir
+com.paddy.arrowescape.app-merged-not-compiled-resources-5 D:\projects\ArrowPuzzle\app\build\intermediates\merged-not-compiled-resources\release
+com.paddy.arrowescape.app-release-6 D:\projects\ArrowPuzzle\app\build\intermediates\merged_res\release\mergeReleaseResources
+com.paddy.arrowescape.app-main-7 D:\projects\ArrowPuzzle\app\src\main\res
+com.paddy.arrowescape.app-release-8 D:\projects\ArrowPuzzle\app\src\release\res
+gradleHome-0 C:\Users\pradip bade\.gradle

@@ -1,0 +1,55 @@
+plugins { alias libs.plugins.android.application }
+android {
+ namespace 'com.paddy.arrowescape'
+ compileSdk 37
+ defaultConfig {
+     applicationId 'com.paddy.arrowescape';
+     minSdk 24; targetSdk 36;
+     versionCode 4;
+     versionName '1.4';
+ }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+ buildTypes {
+    release {
+        minifyEnabled true
+        shrinkResources true
+        optimization {
+            enable = true
+        }
+    }
+ }
+}
+
+def compileCampaignGenerator = tasks.register("compileCampaignGenerator", JavaCompile) {
+    source = files("src/main/java/com/paddy/arrowescape/Puzzle.java",
+            "src/main/java/com/paddy/arrowescape/LevelConfig.java",
+            "src/main/java/com/paddy/arrowescape/ShapeMaskGenerator.java",
+            "src/main/java/com/paddy/arrowescape/LevelDefinition.java",
+            "src/main/java/com/paddy/arrowescape/LevelRepository.java",
+            "src/main/java/com/paddy/arrowescape/LevelValidator.java",
+            "src/main/java/com/paddy/arrowescape/LevelSolver.java",
+            "src/main/java/com/paddy/arrowescape/LevelFingerprint.java",
+            "src/main/java/com/paddy/arrowescape/DifficultyCalculator.java",
+            "src/campaign/java/com/paddy/arrowescape/LevelGenerator.java")
+    classpath = files()
+    destinationDirectory.set(layout.buildDirectory.dir("campaignGenerator/classes"))
+    options.release.set(17)
+}
+def campaignAssets = layout.buildDirectory.dir("generated/campaign/assets")
+def campaignReport = layout.buildDirectory.file("reports/campaign-validation.csv")
+abstract class GenerateCampaignTask extends JavaExec {
+    @OutputDirectory
+    abstract DirectoryProperty getAssetDirectory()
+}
+
+def generateCampaign = tasks.register("generateCampaign", GenerateCampaignTask) {
+    dependsOn(compileCampaignGenerator)
+    classpath = files(compileCampaignGenerator.flatMap { it.destinationDirectory })
+    mainClass.set("com.paddy.arrowescape.LevelGenerator")
+    assetDirectory.set(campaignAssets)
+    outputs.file(campaignReport)
+    args(campaignAssets.get().asFile.absolutePath, campaignReport.get().asFile.absolutePath)
+}
+
+android.sourceSets.main.assets.srcDir(campaignAssets.get().asFile)
+tasks.named("preBuild").configure { dependsOn(generateCampaign) }
