@@ -33,7 +33,7 @@ final class PremiumHome {
             long now = System.currentTimeMillis();
             if (Progress.day(now) != countdownDay) { daily(); return; }
             long seconds = Math.max(0, (Progress.nextDay(now) - now + 999) / 1000);
-            countdown.setText(String.format(Locale.getDefault(), "Next challenge in %02d:%02d:%02d",
+            countdown.setText(String.format(Locale.getDefault(), "%02d:%02d:%02d",
                     seconds / 3600, seconds / 60 % 60, seconds % 60));
             countdown.postDelayed(this, 1000);
         }
@@ -141,38 +141,14 @@ final class PremiumHome {
     }
 
     void daily() {
-        page("Daily Challenge");
-        int day = app.today();
-        LinearLayout hero = panel();
-        hero.addView(label(dateLabel(day), 20, app.style().ink()));
-        countdownDay = day;
-        countdown = label("", 14, app.style().accent);
-        hero.addView(countdown);
-        hero.addView(label(progress.dailyDone(day) ? "Daily reward collected" : "Complete today’s puzzle · 150 coins",
-                14, app.style().muted()), gap());
-        hero.addView(action(progress.dailyDone(day) ? "Replay today’s challenge" : "Play today’s challenge",
-                () -> app.launch(Progress.Mode.DAILY, 1), true), gap());
-        content.addView(hero, gap());
+        Dialog challengeDialog = prepareDialog();
+        content = null;
+        countdownDay = app.today();
+        DailyChallengePanel challenge = new DailyChallengePanel(app, progress, countdownDay, challengeDialog::dismiss,
+                () -> app.launch(Progress.Mode.DAILY, 1), this::missions, this::history, this::show);
+        countdown = challenge.countdown();
+        challenge.showIn(challengeDialog);
         countdown.post(updateCountdown);
-        content.addView(label(progress.streakEnabled() ? "Current streak · " + progress.streak(day)
-                + " days" : "This week", 19, app.style().ink()), gap());
-        LinearLayout calendar = new LinearLayout(app);
-        for (int i = 6; i >= 0; i--) {
-            int calendarDay = day - i;
-            boolean done = progress.dailyDone(calendarDay);
-            TextView cell = label(dateShort(calendarDay) + "\n" + (done ? "✓" : "·"), 12, done ? app.style().accent : app.style().muted());
-            cell.setGravity(Gravity.CENTER);
-            cell.setPadding(0, dp(8), 0, dp(8));
-            cell.setContentDescription(dateLabel(calendarDay) + (done ? ", completed" : ", incomplete"));
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
-            params.setMarginEnd(dp(3));
-            cell.setBackground(surface(app.style().surface, app.style().border(), 8));
-            calendar.addView(cell, params);
-        }
-        content.addView(calendar, gap());
-        content.addView(action("Daily Missions", this::missions, false), gap());
-        content.addView(action("Challenge history · " + progress.completedDays() + " completed",
-                this::history, false), gap());
     }
 
     private void history() {
@@ -374,8 +350,8 @@ final class PremiumHome {
 
     private int dp(int value) { return app.dp(value); }
 
-    private static String dateLabel(int day) { return formatDay(day, "EEE, MMM d, yyyy"); }
-    private static String dateShort(int day) { return formatDay(day, "MMM d"); }
+    static String dateLabel(int day) { return formatDay(day, "EEE, MMM d, yyyy"); }
+    static String dateShort(int day) { return formatDay(day, "MMM d"); }
     private static String formatDay(int day, String pattern) {
         SimpleDateFormat format = new SimpleDateFormat(pattern, Locale.getDefault());
         format.setTimeZone(TimeZone.getTimeZone("UTC"));

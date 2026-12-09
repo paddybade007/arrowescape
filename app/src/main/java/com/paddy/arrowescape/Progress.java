@@ -6,6 +6,8 @@ import java.util.TreeMap;
 import java.util.function.Consumer;
 
 final class Progress {
+    static final int DAILY_REWARD = 150;
+
     enum Mode {
         CLASSIC("Classic"), DAILY("Daily Challenge"), ZEN("Zen"),
         TIME("Time Attack"), ENDLESS("Endless");
@@ -246,7 +248,7 @@ final class Progress {
         if (mode == Mode.DAILY) {
             if (!dailyDone(challengeDay)) {
                 values.put("daily." + challengeDay, 1);
-                add("coins", 150);
+                add("coins", DAILY_REWARD);
                 if (challengeDay == today) advance(today, Mission.DAILY);
                 int streak = streak(challengeDay);
                 if (streakEnabled() && streak > 0 && streak % 7 == 0
