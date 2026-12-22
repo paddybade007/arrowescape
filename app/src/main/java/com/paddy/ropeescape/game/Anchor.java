@@ -1,6 +1,5 @@
 package com.paddy.ropeescape.game;
 
-import android.graphics.Color;
 import com.paddy.ropeescape.physics.Vector3;
 
 public class Anchor {
@@ -19,14 +18,15 @@ public class Anchor {
         this.fixed = fixed;
         this.colorHex = colorHex;
 
-        float r = Color.red(colorHex) / 255.0f;
-        float g = Color.green(colorHex) / 255.0f;
-        float b = Color.blue(colorHex) / 255.0f;
-        float a = Color.alpha(colorHex) / 255.0f;
-        rgba[0] = r;
-        rgba[1] = g;
-        rgba[2] = b;
-        rgba[3] = (a == 0f) ? 1.0f : a;
+        Anchor.unpackColor(colorHex, rgba);
+    }
+
+    static void unpackColor(int color, float[] rgba) {
+        rgba[0] = ((color >>> 16) & 255) / 255f;
+        rgba[1] = ((color >>> 8) & 255) / 255f;
+        rgba[2] = (color & 255) / 255f;
+        int alpha = color >>> 24;
+        rgba[3] = alpha == 0 ? 1f : alpha / 255f;
     }
 
     public void setSlot(BoardSlot slot) {
@@ -40,6 +40,11 @@ public class Anchor {
             slot.currentAnchor = this;
             worldPos.set(slot.worldPos);
         }
+    }
+
+    /** Visible peg radius. The original, larger hit area is kept for touch input. */
+    public float pegRadius() {
+        return radius * 0.84f;
     }
 
     public boolean isFixed() {

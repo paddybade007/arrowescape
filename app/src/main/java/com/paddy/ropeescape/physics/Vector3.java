@@ -163,53 +163,28 @@ public class Vector3 {
         float c = vx * vx + vy * vy + vz * vz;
         float d = ux * wx + uy * wy + uz * wz;
         float e = vx * wx + vy * wy + vz * wz;
-        float D = a * c - b * b;
-        float sc, sN, sD = D;
-        float tc, tN, tD = D;
-
-        if (D < 1e-6f) {
-            sN = 0.0f;
-            sD = 1.0f;
-            tN = e;
-            tD = c;
+        float sc;
+        float tc;
+        if (a <= 1e-12f) {
+            sc = 0f;
+            tc = c <= 1e-12f ? 0f : clampUnit(e / c);
+        } else if (c <= 1e-12f) {
+            sc = clampUnit(-d / a);
+            tc = 0f;
         } else {
-            sN = (b * e - c * d);
-            tN = (a * e - b * d);
-            if (sN < 0.0f) {
-                sN = 0.0f;
-                tN = e;
-                tD = c;
-            } else if (sN > sD) {
-                sN = sD;
-                tN = e + b;
-                tD = c;
+            float product = a * c;
+            float determinant = product - b * b;
+            // Compare relative to the segment lengths so short segments keep the same behavior.
+            sc = determinant > product * 1e-6f ? clampUnit((b * e - c * d) / determinant) : 0f;
+            tc = (b * sc + e) / c;
+            if (tc < 0f) {
+                tc = 0f;
+                sc = clampUnit(-d / a);
+            } else if (tc > 1f) {
+                tc = 1f;
+                sc = clampUnit((b - d) / a);
             }
         }
-
-        if (tN < 0.0f) {
-            tN = 0.0f;
-            if (-d < 0.0f) {
-                sN = 0.0f;
-            } else if (-d > a) {
-                sN = sD;
-            } else {
-                sN = -d;
-                sD = a;
-            }
-        } else if (tN > tD) {
-            tN = tD;
-            if ((-d + b) < 0.0f) {
-                sN = 0.0f;
-            } else if ((-d + b) > a) {
-                sN = sD;
-            } else {
-                sN = (-d + b);
-                sD = a;
-            }
-        }
-
-        sc = (Math.abs(sN) < 1e-6f ? 0.0f : sN / sD);
-        tc = (Math.abs(tN) < 1e-6f ? 0.0f : tN / tD);
 
         if (outST != null && outST.length >= 2) {
             outST[0] = sc;
@@ -220,6 +195,10 @@ public class Vector3 {
         float dy = wy + (uy * sc - vy * tc);
         float dz = wz + (uz * sc - vz * tc);
         return dx * dx + dy * dy + dz * dz;
+    }
+
+    private static float clampUnit(float value) {
+        return Math.max(0f, Math.min(1f, value));
     }
 
     @Override

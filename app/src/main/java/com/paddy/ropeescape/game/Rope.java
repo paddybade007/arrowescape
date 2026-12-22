@@ -1,11 +1,7 @@
 package com.paddy.ropeescape.game;
 
-import android.graphics.Color;
 import com.paddy.ropeescape.physics.RopePhysics;
 import com.paddy.ropeescape.physics.Vector3;
-
-import java.util.ArrayList;
-import java.util.List;
 
 public class Rope {
     private static final int REQUIRED_CLEAR_FRAMES = 20;
@@ -15,30 +11,21 @@ public class Rope {
     public Anchor endAnchor;
     public RopePhysics physics;
     public int colorHex;
-    final float maxLength;
     private final float[] rgba = new float[4];
-    final List<RopeFold> folds = new ArrayList<>();
     private int clearFrames;
     private float releaseProgress;
     private boolean retractFromStart;
     private Vector3[] releasePoints;
+    private long releaseRevision;
 
-    public Rope(String id, Anchor startAnchor, Anchor endAnchor, RopePhysics physics, int colorHex, float maxLength) {
+    public Rope(String id, Anchor startAnchor, Anchor endAnchor, RopePhysics physics, int colorHex) {
         this.id = id;
         this.startAnchor = startAnchor;
         this.endAnchor = endAnchor;
         this.physics = physics;
         this.colorHex = colorHex;
-        this.maxLength = maxLength;
 
-        float r = Color.red(colorHex) / 255.0f;
-        float g = Color.green(colorHex) / 255.0f;
-        float b = Color.blue(colorHex) / 255.0f;
-        float a = Color.alpha(colorHex) / 255.0f;
-        rgba[0] = r;
-        rgba[1] = g;
-        rgba[2] = b;
-        rgba[3] = (a == 0f) ? 1.0f : a;
+        Anchor.unpackColor(colorHex, rgba);
     }
 
     MoveState saveMoveState() {
@@ -47,7 +34,6 @@ public class Rope {
 
     static final class MoveState {
         final Rope rope;
-        private final List<RopeFold> folds;
         private final Vector3[] particlePositions;
         private final Vector3[] previousPositions;
         private final Vector3[] spline;
@@ -58,7 +44,6 @@ public class Rope {
 
         MoveState(Rope rope) {
             this.rope = rope;
-            folds = new ArrayList<>(rope.folds);
             int count = rope.physics.particles.size();
             particlePositions = new Vector3[count];
             previousPositions = new Vector3[count];
@@ -74,16 +59,17 @@ public class Rope {
         }
 
         void restore() {
-            rope.folds.clear();
-            rope.folds.addAll(folds);
             for (int i = 0; i < particlePositions.length; i++) {
                 rope.physics.particles.get(i).pos.set(particlePositions[i]);
                 rope.physics.particles.get(i).prevPos.set(previousPositions[i]);
             }
+            rope.physics.refreshRestSpacing();
             for (int i = 0; i < spline.length; i++) {
                 rope.physics.splinePoints[i].set(spline[i]);
             }
+            rope.physics.markSplineChanged();
             rope.releasePoints = releasePoints;
+            rope.releaseRevision++;
             rope.clearFrames = clearFrames;
             rope.releaseProgress = releaseProgress;
             rope.retractFromStart = retractFromStart;
@@ -111,6 +97,7 @@ public class Rope {
     }
 
     public void startRelease(Anchor movedAnchor) {
+        releaseRevision++;
         retractFromStart = endAnchor.isFixed() || (!startAnchor.isFixed() && movedAnchor == startAnchor);
         Vector3[] spline = physics.splinePoints;
         releasePoints = new Vector3[spline.length];
@@ -122,6 +109,7 @@ public class Rope {
     public boolean advanceRelease(float dt) {
         releaseProgress = Math.min(1f, releaseProgress + dt / RELEASE_SECONDS);
         if (releaseProgress >= 1f) return true;
+        releaseRevision++;
 
         float eased = releaseProgress * releaseProgress * (3f - 2f * releaseProgress);
         float remaining = 1f - eased;
@@ -140,6 +128,11 @@ public class Rope {
                     from.z + (to.z - from.z) * t);
         }
         return false;
+    }
+
+    public long getRenderRevision() {
+        return isReleasing() ? Long.MIN_VALUE + releaseRevision
+                : physics.getSplineVersion();
     }
 
     public Vector3[] getRenderPoints() {

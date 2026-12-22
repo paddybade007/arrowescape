@@ -1,48 +1,42 @@
 package com.paddy.ropeescape.game;
 
 import android.content.Context;
-import android.graphics.Color;
-import android.util.Log;
 
+import com.google.gson.Gson;
+import com.paddy.ropeescape.physics.FixedStepClock;
 import com.paddy.ropeescape.physics.PhysicsEngine;
 import com.paddy.ropeescape.physics.RopePhysics;
 import com.paddy.ropeescape.physics.Vector3;
 
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
-
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 public class LevelManager {
-    public static final int FINAL_LEVEL = 500;
-    private static final String TAG = "LevelManager";
-    private static final int MAX_UNDO_MOVES = 30;
+    public static final int FINAL_LEVEL = 1000;
+    private static final int[] COLORS = {
+            0xFF00B96C, 0xFFF472B6, 0xFF3B82F6, 0xFFF59E0B, 0xFF06B6D4, 0xFFA855F7,
+            0xFFF97316, 0xFFEA4D79, 0xFF94C92E, 0xFF4F46C9, 0xFFBA532B, 0xFF008679
+    };
+    private static final float CORD_RADIUS_RATIO = 0.24f;
+    private static final float MAX_GRIP_STEP = CORD_RADIUS_RATIO * 0.65f;
+    private static final float GRIP_HEIGHT = CORD_RADIUS_RATIO * 5.4f;
 
     public interface LevelListener {
-        void onLevelLoaded(int levelNumber, int timerSeconds, int coins);
+        void onLevelLoaded(int levelNumber, int timerSeconds);
+        void onFirstMoveStarted();
         void onMoveMade(int totalMoves);
         void onAnchorPickedUp();
-        void onRopeWrapped();
         void onRopesReleased();
-        void onMoveUndone(int totalMoves);
         void onTimerTick(int remainingSeconds);
-        void onLevelCompleted(int levelNumber, int nextLevelNumber, int earnedCoins);
+        void onLevelCompleted(int levelNumber, int nextLevelNumber);
         void onLevelFailed();
     }
 
-    private final Context context;
     private final PhysicsEngine physicsEngine = new PhysicsEngine();
     private final UntangleDetector untangleDetector = new UntangleDetector();
 
@@ -50,25 +44,21 @@ public class LevelManager {
     private final Map<String, BoardSlot> slotMap = new HashMap<>();
 
     private final List<Anchor> anchors = new ArrayList<>();
-    private final Map<String, Anchor> anchorMap = new HashMap<>();
 
     private final List<Rope> ropes = new ArrayList<>();
-    private final Deque<MoveSnapshot> moveHistory = new ArrayDeque<>();
     private MoveSnapshot pendingMove;
-    private final List<RopeFold> visibleFolds = new ArrayList<>();
-    private final List<RopePhysics.FoldGuide> foldGuides = new ArrayList<>();
-    private final List<RopeFold> engagedFolds = new ArrayList<>();
 
-    private JSONArray levelsArray;
-    private int currentLevelIndex = 0;
-    private int currentLevelNumber = 1;
+    private final int[][] layouts;
+    private int currentLevelNumber;
 
-    private int gridRows = 4;
-    private int gridCols = 4;
     private float slotRadius = 0.32f;
-    private float gridSpacing = 0.95f;
+    private float boardHalfWidth;
+    private float boardHalfDepth;
 
-    private Anchor draggedAnchor = null;
+    private Anchor draggedAnchor;
+    private final AnchorSettle anchorSettle = new AnchorSettle();
+    private float liftHeight;
+    private float liftProgress;
     private Anchor lastMovedAnchor;
     private BoardSlot highlightedSlot = null;
     private boolean isHighlightedSlotValid = false;
@@ -76,7 +66,8 @@ public class LevelManager {
     private int moveCount = 0;
     private int timerSeconds = 0;
     private float timerAccumulator = 0f;
-    private boolean isTimerRunning = false;
+    private boolean timerEnabled = true;
+    private boolean firstMoveStarted;
     private boolean isLevelFinished = false;
 
     private LevelListener listener;
@@ -95,246 +86,137 @@ public class LevelManager {
     }
 
     public LevelManager(Context context) {
-        this.context = context;
-        loadLevelsJson();
+        try (InputStreamReader reader = new InputStreamReader(
+                context.getAssets().open("levels.json"), StandardCharsets.UTF_8)) {
+            layouts = new Gson().fromJson(reader, int[][].class);
+            if (layouts.length != FINAL_LEVEL) throw new IllegalStateException("Incomplete campaign");
+        } catch (IOException error) {
+            throw new IllegalStateException("Could not read campaign", error);
+        }
+    }
+
+    // Offline validation uses the same loading, movement and completion code as the app.
+    LevelManager(int[][] layouts) {
+        this.layouts = layouts;
     }
 
     public void setListener(LevelListener listener) {
         this.listener = listener;
     }
 
-    private void loadLevelsJson() {
-        try {
-            levelsArray = new JSONArray(readLevelAsset("levels.json"));
-            JSONArray layouts = new JSONArray(readLevelAsset("generated_levels.json"));
-            int authoredLevels = levelsArray.length();
-            for (int i = 0; i < layouts.length(); i++) {
-                levelsArray.put(createGeneratedLevel(authoredLevels + i + 1, layouts.getJSONArray(i)));
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error reading level data", e);
-        }
+    public void setTimerEnabled(boolean enabled) {
+        this.timerEnabled = enabled;
     }
 
-    private String readLevelAsset(String name) throws IOException {
-        try (InputStream stream = context.getAssets().open(name);
-             ByteArrayOutputStream contents = new ByteArrayOutputStream()) {
-            byte[] buffer = new byte[4096];
-            int count;
-            while ((count = stream.read(buffer)) != -1) contents.write(buffer, 0, count);
-            return new String(contents.toByteArray(), StandardCharsets.UTF_8);
-        }
+    public int getTimerSeconds() {
+        return timerSeconds;
     }
 
-    private static JSONObject createGeneratedLevel(int number, JSONArray layout) throws JSONException {
-        String[] colors = {"#00B96C", "#F472B6", "#3B82F6", "#F59E0B",
-                "#06B6D4", "#A855F7", "#F97316", "#EA4D79"};
-        int columns = layout.getInt(1);
-        int fixedSlots = layout.getInt(2);
-        JSONArray movable = new JSONArray();
-        JSONArray fixed = new JSONArray();
-        JSONArray ropes = new JSONArray();
-        for (int i = 3; i < layout.length(); i += 2) {
-            int ropeIndex = (i - 3) / 2;
-            String color = colors[(ropeIndex + number) % colors.length];
-            for (int end = 0; end < 2; end++) {
-                int slot = layout.getInt(i + end);
-                JSONObject anchor = new JSONObject()
-                        .put("id", "a" + (i + end))
-                        .put("row", slot / columns)
-                        .put("col", slot % columns);
-                if ((fixedSlots & (1 << (i + end - 3))) != 0) {
-                    fixed.put(anchor);
-                } else {
-                    movable.put(anchor.put("color", color));
-                }
-            }
-            ropes.put(new JSONObject()
-                    .put("id", "r" + ropeIndex)
-                    .put("startAnchorId", "a" + i)
-                    .put("endAnchorId", "a" + (i + 1))
-                    .put("color", color)
-                    .put("initialZOffset", 0.28 - ropeIndex * 0.035));
-        }
+    public int timeBudgetSeconds(int level) {
+        int count = (layouts[level - 1].length - 3) / 2;
+        return 72 + 3 * Math.max(0, count - 5);
+    }
 
-        return new JSONObject()
-                .put("levelNumber", number)
-                .put("gridRows", layout.getInt(0))
-                .put("gridCols", columns)
-                .put("hiddenSlots", new JSONArray().put("0,0").put("0,4").put("5,0").put("5,4"))
-                .put("timerSeconds", 60)
-                .put("rewardCoins", 50 + number * 10)
-                .put("fixedAnchors", fixed)
-                .put("movableAnchors", movable)
-                .put("ropes", ropes);
+    public int getDisplayedTimerSeconds() {
+        return firstMoveStarted ? timerSeconds : 0;
+    }
+
+    static float slotRadiusForGrid(int rows, int columns) {
+        return Math.min(0.38f, 3.2f / Math.max(rows, columns));
     }
 
     public void loadLevel(int levelNumber) {
-        if (levelsArray == null || levelsArray.length() == 0) return;
-
-        JSONObject levelJson = null;
-        for (int i = 0; i < levelsArray.length(); i++) {
-            JSONObject l = levelsArray.optJSONObject(i);
-            if (l != null && l.optInt("levelNumber") == levelNumber) {
-                levelJson = l;
-                currentLevelIndex = i;
-                break;
-            }
-        }
-
-        if (levelJson == null) {
-            // Fallback to first level
-            levelJson = levelsArray.optJSONObject(0);
-            currentLevelIndex = 0;
-        }
-
-        buildLevelFromJsonObject(levelJson);
-    }
-
-    private void buildLevelFromJsonObject(JSONObject json) {
+        currentLevelNumber = levelNumber >= 1 && levelNumber <= layouts.length ? levelNumber : 1;
+        int[] layout = layouts[currentLevelNumber - 1];
         physicsEngine.clear();
         boardSlots.clear();
         slotMap.clear();
         anchors.clear();
-        anchorMap.clear();
         ropes.clear();
-        moveHistory.clear();
 
         lastMovedAnchor = null;
         moveCount = 0;
         isLevelFinished = false;
+        anchorSettle.clear();
         setDraggedAnchor(null);
         setHighlightedSlot(null, false);
 
-        currentLevelNumber = json.optInt("levelNumber", 1);
-        gridRows = json.optInt("gridRows", 4);
-        gridCols = json.optInt("gridCols", 4);
-        timerSeconds = json.optInt("timerSeconds", 0);
-        int rewardCoins = json.optInt("rewardCoins", 50);
-
-        isTimerRunning = (timerSeconds > 0);
+        // A negative header stores the exact number of vacant slots. Each fixed start
+        // is encoded as ~slotIndex, which also works for ropes beyond bit 31.
+        int gridRows = layout[0];
+        int gridCols = layout[1];
+        int ropeCount = (layout.length - 3) / 2;
+        boolean progressive = layout[2] < 0;
+        int totalSlots = progressive ? 2 * ropeCount - layout[2] : gridRows * gridCols;
+        timerSeconds = timeBudgetSeconds(currentLevelNumber);
+        firstMoveStarted = false;
         timerAccumulator = 0f;
 
-        // Dynamic slot scaling & centering
-        slotRadius = Math.min(0.38f, 3.2f / Math.max(gridRows, gridCols));
-        gridSpacing = slotRadius * 2.5f;
-
-        Set<String> hiddenSlots = new HashSet<>();
-        JSONArray hiddenArr = json.optJSONArray("hiddenSlots");
-        if (hiddenArr != null) {
-            for (int i = 0; i < hiddenArr.length(); i++) {
-                hiddenSlots.add(hiddenArr.optString(i));
-            }
+        slotRadius = slotRadiusForGrid(gridRows, gridCols);
+        float gridSpacing = slotRadius * 2.5f;
+        boardSlots.addAll(SlotLayout.create(currentLevelNumber, gridRows, gridCols, gridSpacing, totalSlots));
+        boardHalfWidth = 0f;
+        boardHalfDepth = 0f;
+        for (BoardSlot slot : boardSlots) {
+            slotMap.put(slot.key, slot);
+            boardHalfWidth = Math.max(boardHalfWidth, Math.abs(slot.worldPos.x));
+            boardHalfDepth = Math.max(boardHalfDepth, Math.abs(slot.worldPos.y));
         }
 
-        float boardWidth = (gridCols - 1) * gridSpacing;
-        float boardHeight = (gridRows - 1) * gridSpacing;
-        float startX = -boardWidth * 0.5f;
-        float startY = boardHeight * 0.5f;
-
-        for (int r = 0; r < gridRows; r++) {
-            for (int c = 0; c < gridCols; c++) {
-                String key = r + "," + c;
-                if (hiddenSlots.contains(key)) continue;
-
-                BoardSlot slot = new BoardSlot(r, c);
-                float wx = startX + c * gridSpacing;
-                float wy = startY - r * gridSpacing;
-                slot.setWorldPos(wx, wy, 0f);
-
-                boardSlots.add(slot);
-                slotMap.put(key, slot);
-            }
+        for (int i = 0; i < ropeCount; i++) {
+            int color = COLORS[(i + currentLevelNumber) % COLORS.length];
+            int startIndex = layout[3 + i * 2];
+            boolean fixed = progressive ? startIndex < 0 : (layout[2] & (1 << i)) != 0;
+            Anchor start = addAnchor(startIndex < 0 ? ~startIndex : startIndex, fixed, color);
+            Anchor end = addAnchor(layout[4 + i * 2], false, color);
+            String id = "r" + i;
+            float layer = Math.min(0.035f, slotRadius * 1.3f / ropeCount) * (ropeCount - i);
+            // Bound mesh and solver costs for short spans while retaining detail on long cords.
+            float span = start.worldPos.distance(end.worldPos) / gridSpacing;
+            int particles = progressive ? Math.max(8, Math.min(24, 1 + (int) Math.ceil(span * 2.5f)))
+                    : Math.max(24, Math.min(36, 1 + (int) Math.ceil(span * 5)));
+            RopePhysics physics = new RopePhysics(id, start.id, end.id, color,
+                    start.worldPos, end.worldPos, particles, layer);
+            physics.ropeRadius = slotRadius * CORD_RADIUS_RATIO;
+            physics.startPegRadius = start.pegRadius();
+            physics.endPegRadius = end.pegRadius();
+            physicsEngine.addRope(physics);
+            ropes.add(new Rope(id, start, end, physics, color));
+            physics.setEndpoints(start.worldPos, end.worldPos);
         }
 
-        // Fixed Anchors
-        JSONArray fixedArr = json.optJSONArray("fixedAnchors");
-        if (fixedArr != null) {
-            for (int i = 0; i < fixedArr.length(); i++) {
-                JSONObject fa = fixedArr.optJSONObject(i);
-                String id = fa.optString("id");
-                int r = fa.optInt("row");
-                int c = fa.optInt("col");
-
-                Anchor anchor = new Anchor(id, true, Color.parseColor("#9CA3AF"));
-                anchor.radius = slotRadius * 0.95f;
-                BoardSlot slot = slotMap.get(r + "," + c);
-                anchor.setSlot(slot);
-
-                anchors.add(anchor);
-                anchorMap.put(id, anchor);
-            }
-        }
-
-        // Movable Anchors
-        JSONArray movableArr = json.optJSONArray("movableAnchors");
-        if (movableArr != null) {
-            for (int i = 0; i < movableArr.length(); i++) {
-                JSONObject ma = movableArr.optJSONObject(i);
-                String id = ma.optString("id");
-                int r = ma.optInt("row");
-                int c = ma.optInt("col");
-                String hex = ma.optString("color", "#00E676");
-
-                Anchor anchor = new Anchor(id, false, Color.parseColor(hex));
-                anchor.radius = slotRadius * 0.95f;
-                BoardSlot slot = slotMap.get(r + "," + c);
-                anchor.setSlot(slot);
-
-                anchors.add(anchor);
-                anchorMap.put(id, anchor);
-            }
-        }
-
-        // Ropes
-        JSONArray ropeArr = json.optJSONArray("ropes");
-        if (ropeArr != null) {
-            for (int i = 0; i < ropeArr.length(); i++) {
-                JSONObject rp = ropeArr.optJSONObject(i);
-                String id = rp.optString("id");
-                String startId = rp.optString("startAnchorId");
-                String endId = rp.optString("endAnchorId");
-                String hex = rp.optString("color", "#00E676");
-                float zOff = (float) rp.optDouble("initialZOffset", 0.05);
-
-                Anchor aStart = anchorMap.get(startId);
-                Anchor aEnd = anchorMap.get(endId);
-
-                if (aStart != null && aEnd != null) {
-                    RopePhysics physics = new RopePhysics(id, startId, endId, Color.parseColor(hex),
-                            aStart.worldPos, aEnd.worldPos, 36, zOff);
-                    physics.ropeRadius = slotRadius * 0.32f;
-                    physicsEngine.addRope(physics);
-
-                    float maxLength = aStart.worldPos.distance(aEnd.worldPos) + 2.25f * gridSpacing;
-                    Rope rope = new Rope(id, aStart, aEnd, physics, Color.parseColor(hex), maxLength);
-                    ropes.add(rope);
-                }
-            }
-        }
-
+        // Separate the initial layers before the first draw or pickup.
+        physicsEngine.step(FixedStepClock.STEP_SECONDS);
         if (listener != null) {
-            listener.onLevelLoaded(currentLevelNumber, timerSeconds, rewardCoins);
+            listener.onLevelLoaded(currentLevelNumber, timerSeconds);
         }
+    }
+
+    private Anchor addAnchor(int index, boolean fixed, int color) {
+        Anchor anchor = new Anchor("a" + anchors.size(), fixed, fixed ? 0xFF9CA3AF : color);
+        anchor.radius = slotRadius * 0.95f;
+        anchor.setSlot(boardSlots.get(index));
+        anchors.add(anchor);
+        return anchor;
     }
 
     public float getBoardHalfWidth() {
-        return (gridCols - 1) * gridSpacing * 0.5f;
+        return boardHalfWidth;
     }
 
     public float getBoardHalfDepth() {
-        return (gridRows - 1) * gridSpacing * 0.5f;
+        return boardHalfDepth;
     }
 
     public boolean isLevelActive() {
-        return getCurrentLevel() != null && !isLevelFinished;
+        return hasLevel() && !isLevelFinished;
     }
 
     public void update(float dt) {
-        if (!isLevelActive()) return;
+        if (!isLevelActive() || !(dt > 0f) || !Float.isFinite(dt)) return;
+        updateAnchorSettle(dt);
 
-        // Timer ticking
-        if (isTimerRunning && timerSeconds > 0) {
+        if (timerEnabled && firstMoveStarted && timerSeconds > 0 && physicsEngine.hasRopes()) {
             timerAccumulator += dt;
             if (timerAccumulator >= 1.0f) {
                 timerAccumulator -= 1.0f;
@@ -343,7 +225,7 @@ public class LevelManager {
                     listener.onTimerTick(timerSeconds);
                 }
                 if (timerSeconds <= 0) {
-                    isTimerRunning = false;
+                    cancelDraggedAnchor();
                     isLevelFinished = true;
                     if (listener != null) {
                         listener.onLevelFailed();
@@ -353,31 +235,8 @@ public class LevelManager {
             }
         }
 
-        for (Rope rope : ropes) {
-            if (!rope.isReleasing()) {
-                rope.physics.setEndpoints(rope.startAnchor.worldPos, rope.endAnchor.worldPos);
-            }
-        }
-        visibleFolds.clear();
-        for (Rope rope : ropes) {
-            if (rope.isReleasing()) continue;
-
-            Vector3 start = rope.startAnchor.worldPos;
-            Vector3 end = rope.endAnchor.worldPos;
-            boolean draggingRope = draggedAnchor != null && rope.hasAnchor(draggedAnchor);
-            if (draggedAnchor == null) {
-                for (int i = rope.folds.size() - 1; i >= 0; i--) {
-                    if (!rope.folds.get(i).stillEngaged()) rope.folds.remove(i);
-                }
-            }
-
-            List<RopeFold> folds = draggingRope ? untangleDetector.previewFolds(rope, start, end) : rope.folds;
-            prepareFoldGuides(folds, start, end);
-            visibleFolds.addAll(engagedFolds);
-            rope.physics.setFolds(foldGuides);
-        }
-        physicsEngine.step(Math.min(dt, 0.033f));
-        for (RopeFold fold : visibleFolds) fold.bendCoverForRendering();
+        synchronizePhysics();
+        physicsEngine.step(dt);
 
         for (int i = ropes.size() - 1; i >= 0; i--) {
             Rope rope = ropes.get(i);
@@ -389,7 +248,7 @@ public class LevelManager {
         }
 
         if (draggedAnchor == null && moveCount > 0 && physicsEngine.hasRopes()) {
-            Set<Rope> tangled = untangleDetector.findTangledRopes(ropes);
+            List<Rope> tangled = untangleDetector.findTangledRopes(ropes);
             boolean startedRelease = false;
             for (Rope rope : ropes) {
                 if (!rope.isReleasing() && rope.observeCrossing(tangled.contains(rope))) {
@@ -399,18 +258,169 @@ public class LevelManager {
                 }
             }
             if (startedRelease && listener != null) listener.onRopesReleased();
-            if (!physicsEngine.hasRopes()) isTimerRunning = false;
         }
 
         if (ropes.isEmpty()) {
             isLevelFinished = true;
-            isTimerRunning = false;
             if (listener != null) {
-                int rewardCoins = 50 + currentLevelNumber * 10;
-                int nextLevelNumber = levelsArray.optJSONObject(getNextLevelIndex()).optInt("levelNumber", 1);
-                listener.onLevelCompleted(currentLevelNumber, nextLevelNumber, rewardCoins);
+                listener.onLevelCompleted(currentLevelNumber, nextLevelNumber());
             }
         }
+    }
+
+    private void synchronizePhysics() {
+        for (int i = 0; i < ropes.size(); i++) {
+            Rope rope = ropes.get(i);
+            if (!rope.isReleasing()) {
+                rope.physics.setEndpoints(rope.startAnchor.worldPos, rope.endAnchor.worldPos);
+            }
+        }
+    }
+
+    /** Process the endpoint path in thickness-scaled increments before accepting a drop. */
+    public void moveDraggedAnchor(float x, float y) {
+        advanceDraggedAnchor(x, y, Integer.MAX_VALUE);
+    }
+
+    /** Returns whether the waypoint has been processed or the drag has ended. */
+    public boolean advanceDraggedAnchor(float x, float y, int maxSteps) {
+        Anchor anchor = draggedAnchor;
+        if (anchor == null || anchorSettle.isRunning() || !Float.isFinite(x) || !Float.isFinite(y)) return true;
+        boolean reached = advanceAnchorAlong(anchor, x, y, anchor.worldPos.z, maxSteps, true);
+        // At 90/120 Hz a draw may arrive before the next fixed physics tick.
+        physicsEngine.updateSplines();
+        return reached;
+    }
+
+    private void liftWhenClear(Anchor anchor) {
+        if (liftHeight == 0f && !untangleDetector.isAnchorCovered(anchor, ropes)) {
+            liftHeight = slotRadius * GRIP_HEIGHT;
+            physicsEngine.setLiftedAnchor(anchor.id);
+        }
+    }
+
+    private boolean advanceAnchorAlong(Anchor anchor, float x, float y, float z, int maxSteps, boolean followFinger) {
+        float limitX = getBoardHalfWidth() + slotRadius;
+        float limitY = getBoardHalfDepth() + slotRadius;
+        float startX = anchor.worldPos.x;
+        float startY = anchor.worldPos.y;
+        float startZ = anchor.worldPos.z;
+        float dx = Math.max(-limitX, Math.min(limitX, x)) - startX;
+        float dy = Math.max(-limitY, Math.min(limitY, y)) - startY;
+        float dz = z - startZ;
+        float increment = slotRadius * MAX_GRIP_STEP;
+        int steps = (int) Math.ceil(Math.sqrt(dx * dx + dy * dy + dz * dz) / increment);
+        if (steps == 0) return true;
+        float travel = (float) Math.sqrt(dx * dx + dy * dy) / steps;
+        for (int step = 1; step <= Math.min(steps, maxSteps); step++) {
+            float fraction = (float) step / steps;
+            // A fast gesture may leave a cover and cross another cord in one input batch.
+            float height = startZ + dz * fraction;
+            if (followFinger) {
+                liftWhenClear(anchor);
+                height = Math.min(liftHeight, anchor.worldPos.z + travel);
+            }
+            anchor.worldPos.set(startX + dx * fraction, startY + dy * fraction, height);
+            for (int i = 0; i < ropes.size(); i++) {
+                Rope rope = ropes.get(i);
+                if (!rope.isReleasing() && rope.hasAnchor(anchor)) {
+                    rope.physics.setEndpoints(rope.startAnchor.worldPos, rope.endAnchor.worldPos);
+                }
+            }
+            physicsEngine.resolveAnchorMotion(anchor.id);
+        }
+        return steps <= maxSteps;
+    }
+
+    public boolean canDropDraggedAnchor(BoardSlot slot) {
+        return draggedAnchor != null && !anchorSettle.isRunning() && slot != null
+                && slotMap.get(slot.key) == slot && (!slot.isOccupied || slot.currentAnchor == draggedAnchor);
+    }
+
+    public boolean dropDraggedAnchor(BoardSlot target) {
+        Anchor anchor = draggedAnchor;
+        if (anchor == null || anchorSettle.isRunning()) return false;
+        if (canDropDraggedAnchor(target)) {
+            moveDraggedAnchor(target.worldPos.x, target.worldPos.y);
+            float dx = anchor.worldPos.x - target.worldPos.x;
+            float dy = anchor.worldPos.y - target.worldPos.y;
+            if (dx * dx + dy * dy <= 1e-6f && canDropDraggedAnchor(target)) {
+                advanceAnchorAlong(anchor, target.worldPos.x, target.worldPos.y,
+                        target.worldPos.z, Integer.MAX_VALUE, false);
+                physicsEngine.updateSplines();
+                commitDrop(anchor, target);
+                return true;
+            }
+        }
+        returnDraggedAnchor();
+        return false;
+    }
+
+    public boolean animateDraggedAnchorDrop(BoardSlot target) {
+        if (draggedAnchor == null || anchorSettle.isRunning()) return false;
+        if (!canDropDraggedAnchor(target)) {
+            returnDraggedAnchor();
+            return false;
+        }
+        anchorSettle.start(draggedAnchor, target, true);
+        return true;
+    }
+
+    public void returnDraggedAnchor() {
+        if (draggedAnchor == null || anchorSettle.isRunning()) return;
+        anchorSettle.start(draggedAnchor, draggedAnchor.currentSlot, false);
+        setHighlightedSlot(null, false);
+    }
+
+    private void updateAnchorSettle(float dt) {
+        if (!anchorSettle.isRunning()) {
+            if (draggedAnchor != null) {
+                liftWhenClear(draggedAnchor);
+                if (liftHeight > 0f && liftProgress < 1f) {
+                    liftProgress = Math.min(1f, liftProgress + dt / 0.09f);
+                    float remaining = 1f - liftProgress;
+                    Vector3 pin = draggedAnchor.worldPos;
+                    float z = Math.max(pin.z, liftHeight * (1f - remaining * remaining));
+                    advanceAnchorAlong(draggedAnchor, pin.x, pin.y, z, Integer.MAX_VALUE, false);
+                }
+            }
+            return;
+        }
+
+        boolean done = anchorSettle.advance(dt);
+        Vector3 position = anchorSettle.position;
+        advanceAnchorAlong(draggedAnchor, position.x, position.y, position.z, Integer.MAX_VALUE, false);
+        if (!done) return;
+
+        BoardSlot target = anchorSettle.slot;
+        boolean accepted = anchorSettle.accepted;
+        anchorSettle.clear();
+        if (accepted && canDropDraggedAnchor(target)) {
+            commitDrop(draggedAnchor, target);
+        } else {
+            cancelDraggedAnchor();
+        }
+    }
+
+    private void commitDrop(Anchor anchor, BoardSlot target) {
+        BoardSlot origin = anchor.currentSlot;
+        anchor.setSlot(target);
+        if (target != origin) registerMoveMade(anchor);
+        if (pendingMove != null) {
+            cancelDraggedAnchor();
+        } else {
+            anchor.lifted = false;
+            setDraggedAnchor(null);
+            setHighlightedSlot(null, false);
+        }
+    }
+
+    public void cancelDraggedAnchor() {
+        MoveSnapshot snapshot = pendingMove;
+        anchorSettle.clear();
+        setDraggedAnchor(null);
+        setHighlightedSlot(null, false);
+        if (snapshot != null) restoreSnapshot(snapshot);
     }
 
     private void removeUnusedAnchor(Anchor anchor) {
@@ -419,7 +429,6 @@ public class LevelManager {
         }
         anchor.setSlot(null);
         anchors.remove(anchor);
-        anchorMap.remove(anchor.id);
     }
 
     public Rope getAnchorRelease(Anchor anchor) {
@@ -470,61 +479,16 @@ public class LevelManager {
         return nearest;
     }
 
-    public void recordDragPosition() {
-        if (untangleDetector.recordDragPosition() && listener != null) listener.onRopeWrapped();
-    }
-
-    private void prepareFoldGuides(List<RopeFold> folds, Vector3 start, Vector3 end) {
-        engagedFolds.clear();
-        for (RopeFold fold : folds) {
-            if (fold.stillEngaged()) engagedFolds.add(fold);
-        }
-        foldGuides.clear();
-        RopeFold.addGuides(engagedFolds, start, end, foldGuides);
-    }
-
-    public boolean canReach(Anchor anchor, Vector3 target) {
-        for (Rope rope : ropes) {
-            if (rope.isReleasing() || !rope.hasAnchor(anchor)) continue;
-
-            Vector3 start = rope.startAnchor == anchor ? target : rope.startAnchor.worldPos;
-            Vector3 end = rope.endAnchor == anchor ? target : rope.endAnchor.worldPos;
-            prepareFoldGuides(untangleDetector.previewFolds(rope, start, end), start, end);
-            float length = foldGuides.isEmpty() ? start.distance(end) + 2f * rope.physics.ropeRadius
-                    : rope.physics.foldedLength(start, end, foldGuides);
-            if (length > rope.maxLength) return false;
-        }
-        return true;
-    }
-
-    public void limitDrag(Anchor anchor, Vector3 target) {
-        if (canReach(anchor, target)) return;
-
-        float reachable = 0f;
-        float outside = 1f;
-        Vector3 probe = new Vector3();
-        Vector3 start = anchor.worldPos;
-        for (int i = 0; i < 8; i++) {
-            float mid = (reachable + outside) * 0.5f;
-            probe.set(start.x + (target.x - start.x) * mid, start.y + (target.y - start.y) * mid, start.z);
-            if (canReach(anchor, probe)) {
-                reachable = mid;
-            } else {
-                outside = mid;
-            }
-        }
-        target.set(start.x + (target.x - start.x) * reachable,
-                start.y + (target.y - start.y) * reachable, start.z);
-    }
-
     public void setDraggedAnchor(Anchor anchor) {
+        if (anchor != null && (anchor.isFixed() || draggedAnchor != null || !isLevelActive())) return;
         pendingMove = anchor == null ? null : new MoveSnapshot();
         this.draggedAnchor = anchor;
-        boolean covered = untangleDetector.beginDrag(anchor, ropes);
+        boolean covered = anchor != null && untangleDetector.isAnchorCovered(anchor, ropes);
         physicsEngine.setLiftedAnchor(anchor != null && !covered ? anchor.id : null);
         if (anchor != null) {
             anchor.lifted = true;
-            if (!covered) anchor.worldPos.z += slotRadius * 0.7f;
+            liftHeight = covered ? 0f : slotRadius * GRIP_HEIGHT;
+            liftProgress = 0f;
             if (listener != null) listener.onAnchorPickedUp();
             for (Rope rope : ropes) {
                 if (!rope.isReleasing()) rope.observeCrossing(true);
@@ -549,38 +513,15 @@ public class LevelManager {
         return isHighlightedSlotValid;
     }
 
+    public void startFirstMove() {
+        if (firstMoveStarted || draggedAnchor == null || !isLevelActive()) return;
+        firstMoveStarted = true;
+        if (listener != null) listener.onFirstMoveStarted();
+    }
+
     public void registerMoveMade(Anchor anchor) {
-        commitDragFolds(anchor);
-        notifyMoveMade(anchor);
-    }
-
-    public void commitFoldsAtStartSlot(Anchor anchor) {
-        if (commitDragFolds(anchor)) notifyMoveMade(anchor);
-    }
-
-    private boolean commitDragFolds(Anchor anchor) {
-        boolean changed = false;
-        for (Rope rope : ropes) {
-            if (!rope.isReleasing() && rope.hasAnchor(anchor)) {
-                List<RopeFold> folds = untangleDetector.previewFolds(
-                        rope, rope.startAnchor.worldPos, rope.endAnchor.worldPos);
-                changed |= !rope.folds.equals(folds);
-                rope.folds.clear();
-                for (RopeFold fold : folds) {
-                    fold.lockDirection(rope);
-                    rope.folds.add(fold);
-                }
-            }
-        }
-        return changed;
-    }
-
-    private void notifyMoveMade(Anchor anchor) {
-        if (pendingMove != null) {
-            if (moveHistory.size() == MAX_UNDO_MOVES) moveHistory.removeFirst();
-            moveHistory.addLast(pendingMove);
-            pendingMove = null;
-        }
+        startFirstMove();
+        pendingMove = null;
         lastMovedAnchor = anchor;
         moveCount++;
         if (listener != null) {
@@ -588,19 +529,14 @@ public class LevelManager {
         }
     }
 
-    public void undoMove() {
-        if (!isLevelActive() || draggedAnchor != null || moveHistory.isEmpty()) return;
-        MoveSnapshot snapshot = moveHistory.removeLast();
-
+    private void restoreSnapshot(MoveSnapshot snapshot) {
         for (Anchor anchor : anchors) anchor.setSlot(null);
         anchors.clear();
-        anchorMap.clear();
         for (int i = 0; i < snapshot.savedAnchors.size(); i++) {
             Anchor anchor = snapshot.savedAnchors.get(i);
             anchor.setSlot(snapshot.savedSlots.get(i));
             anchor.lifted = false;
             anchors.add(anchor);
-            anchorMap.put(anchor.id, anchor);
         }
 
         physicsEngine.clear();
@@ -615,37 +551,28 @@ public class LevelManager {
         setHighlightedSlot(null, false);
         moveCount = snapshot.savedMoveCount;
         lastMovedAnchor = snapshot.savedLastMovedAnchor;
-        isTimerRunning = timerSeconds > 0 && physicsEngine.hasRopes();
-        if (listener != null) listener.onMoveUndone(moveCount);
     }
 
     public int[] getLevelNumbers() {
-        if (levelsArray == null) return new int[0];
-        int[] numbers = new int[levelsArray.length()];
-        for (int i = 0; i < numbers.length; i++) {
-            numbers[i] = levelsArray.optJSONObject(i).optInt("levelNumber");
-        }
+        int[] numbers = new int[layouts.length];
+        for (int i = 0; i < numbers.length; i++) numbers[i] = i + 1;
         return numbers;
     }
 
-    private int getNextLevelIndex() {
-        return (currentLevelIndex + 1) % levelsArray.length();
+    private int nextLevelNumber() {
+        return Math.min(layouts.length, currentLevelNumber + 1);
     }
 
     public void loadNextLevel() {
-        if (getCurrentLevel() == null) return;
-
-        currentLevelIndex = getNextLevelIndex();
-        buildLevelFromJsonObject(getCurrentLevel());
+        if (hasLevel()) loadLevel(nextLevelNumber());
     }
 
     public void restartCurrentLevel() {
         loadLevel(currentLevelNumber);
     }
 
-    public JSONObject getCurrentLevel() {
-        if (levelsArray == null) return null;
-        return levelsArray.optJSONObject(currentLevelIndex);
+    public boolean hasLevel() {
+        return currentLevelNumber > 0;
     }
 
     public int getCurrentLevelNumber() {

@@ -1,13 +1,11 @@
 package com.paddy.ropeescape.input;
 
-import android.content.Context;
 import android.opengl.GLSurfaceView;
 import android.opengl.Matrix;
-import android.os.Build;
-import android.os.VibrationEffect;
-import android.os.Vibrator;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 
 import com.paddy.ropeescape.game.Anchor;
 import com.paddy.ropeescape.game.BoardSlot;
@@ -15,20 +13,49 @@ import com.paddy.ropeescape.game.LevelManager;
 import com.paddy.ropeescape.gfx.GameRenderer;
 import com.paddy.ropeescape.physics.Vector3;
 
+import java.util.Arrays;
+import java.util.function.BooleanSupplier;
+
 public class TouchController implements View.OnTouchListener {
+    private static final long INPUT_BUDGET_NS = 3_500_000L;
+    private static final int MAX_PATH_STEPS_PER_SLICE = 6;
+
     private final GameRenderer renderer;
+    private final GLSurfaceView surface;
+    private final BooleanSupplier hapticsEnabled;
+    private final Runnable hapticFeedback = this::triggerHaptic;
+    private final Runnable cancelInput = this::cancelPendingGesture;
+    private final DragInputBuffer pendingInput;
+    private final float touchSlopSquared;
+    private final DragInputBuffer.Sample sample = new DragInputBuffer.Sample();
+    private boolean hasSample;
     private LevelManager levelManager;
 
-    private Anchor activeAnchor = null;
-    private BoardSlot startSlot = null;
+    private Anchor activeAnchor;
+    private float dragStartX;
+    private float dragStartY;
+    private float previousSpan;
+    private float previousFocusX;
+    private float previousFocusY;
+    private int pointerId = MotionEvent.INVALID_POINTER_ID;
+    private final float[] projection = new float[16];
+    private final float[] inverse = new float[16];
+    private final float[] clip = new float[4];
+    private final float[] near = new float[4];
+    private final float[] far = new float[4];
+    private boolean projectionValid;
     private final Vector3 grabOffset = new Vector3();
-    private Vibrator vibrator;
+    private final Vector3 boardPosition = new Vector3();
+    private final Vector3 hitPosition = new Vector3();
 
-    public TouchController(Context context, GameRenderer renderer) {
+    public TouchController(GLSurfaceView surface, GameRenderer renderer, BooleanSupplier hapticsEnabled) {
+        this.surface = surface;
         this.renderer = renderer;
-        try {
-            this.vibrator = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
-        } catch (Exception ignored) {}
+        this.hapticsEnabled = hapticsEnabled;
+        int touchSlop = ViewConfiguration.get(surface.getContext()).getScaledTouchSlop();
+        touchSlopSquared = (float) touchSlop * touchSlop;
+        pendingInput = new DragInputBuffer(2f * surface.getResources().getDisplayMetrics().density);
+        renderer.setInputFrameCallback(this::processInput);
     }
 
     public void setLevelManager(LevelManager levelManager) {
@@ -36,153 +63,163 @@ public class TouchController implements View.OnTouchListener {
     }
 
     public void resetDrag() {
+        pendingInput.clear();
+        hasSample = false;
         activeAnchor = null;
-        startSlot = null;
+    }
+
+    public void cancelDrag() {
+        if (levelManager != null) levelManager.cancelDraggedAnchor();
+        resetDrag();
     }
 
     @Override
     public boolean onTouch(View v, MotionEvent event) {
         int action = event.getActionMasked();
-        float touchX = event.getX();
-        float touchY = event.getY();
-        GLSurfaceView surface = (GLSurfaceView) v;
-        surface.queueEvent(() -> handleTouch(action, touchX, touchY, surface));
+        if (action == MotionEvent.ACTION_DOWN) pointerId = event.getPointerId(0);
+        if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_POINTER_DOWN) {
+            // Once a second finger lands, suppress dragging until a fresh single touch.
+            pointerId = MotionEvent.INVALID_POINTER_ID;
+            previousSpan = 0f;
+            pendingInput.cancel();
+            surface.queueEvent(cancelInput);
+            if (action == MotionEvent.ACTION_POINTER_DOWN && event.getPointerCount() == 2) {
+                trackPinch(event);
+            }
+            surface.requestRender();
+            return true;
+        }
+        if (action == MotionEvent.ACTION_POINTER_UP) {
+            previousSpan = 0f;
+            return true;
+        }
+        if (pointerId == MotionEvent.INVALID_POINTER_ID) {
+            if (action == MotionEvent.ACTION_MOVE && event.getPointerCount() == 2) trackPinch(event);
+            return true;
+        }
+        int index = event.findPointerIndex(pointerId);
+        if (index < 0) return true;
+        pendingInput.offer(event, index, action);
+        if (action == MotionEvent.ACTION_UP) pointerId = MotionEvent.INVALID_POINTER_ID;
+        surface.requestRender();
         return true;
     }
 
-    private void handleTouch(int action, float touchX, float touchY, View surface) {
-        if (levelManager == null || !levelManager.isLevelActive()) return;
-
-        Vector3 boardPos = unprojectTouch(touchX, touchY, 0f);
-
-        switch (action) {
-            case MotionEvent.ACTION_DOWN:
-                Vector3 anchorPlane = unprojectTouch(touchX, touchY, levelManager.getSlotRadius() * 0.35f);
-                activeAnchor = levelManager.findHitAnchor(anchorPlane);
-                if (activeAnchor != null && !activeAnchor.isFixed()) {
-                    startSlot = activeAnchor.currentSlot;
-                    grabOffset.set(activeAnchor.worldPos).sub(boardPos);
-                    levelManager.setDraggedAnchor(activeAnchor);
-                    surface.post(this::triggerHaptic);
-                }
-                break;
-
-            case MotionEvent.ACTION_MOVE:
-                if (activeAnchor != null) {
-                    Vector3 intended = boardPos.add(grabOffset);
-                    Vector3 nextPosition = Vector3.lerp(activeAnchor.worldPos, intended, 0.96f);
-                    nextPosition.z = activeAnchor.worldPos.z;
-                    levelManager.limitDrag(activeAnchor, nextPosition);
-                    activeAnchor.worldPos.set(nextPosition);
-                    levelManager.recordDragPosition();
-
-                    BoardSlot nearest = findDropSlot(intended);
-                    levelManager.setHighlightedSlot(nearest, isDropAllowed(nearest));
-                }
-                break;
-
-            case MotionEvent.ACTION_UP:
-                if (activeAnchor != null) {
-                    BoardSlot targetSlot = findDropSlot(boardPos.add(grabOffset));
-                    if (isDropAllowed(targetSlot)) {
-                        if (targetSlot != startSlot) {
-                            activeAnchor.setSlot(targetSlot);
-                            levelManager.registerMoveMade(activeAnchor);
-                            surface.post(this::triggerHaptic);
-                        } else {
-                            activeAnchor.setSlot(startSlot);
-                            levelManager.commitFoldsAtStartSlot(activeAnchor);
-                        }
-                    } else {
-                        // Snap back to start slot if invalid
-                        activeAnchor.setSlot(startSlot);
-                    }
-
-                    activeAnchor.lifted = false;
-                    levelManager.setDraggedAnchor(null);
-                    levelManager.setHighlightedSlot(null, false);
-                    resetDrag();
-                }
-                break;
-
-            case MotionEvent.ACTION_CANCEL:
-                if (activeAnchor != null) {
-                    if (startSlot != null) {
-                        activeAnchor.setSlot(startSlot);
-                    }
-                    activeAnchor.lifted = false;
-                    levelManager.setDraggedAnchor(null);
-                    levelManager.setHighlightedSlot(null, false);
-                    resetDrag();
-                }
-                break;
+    private void trackPinch(MotionEvent event) {
+        float x = (event.getX(0) + event.getX(1)) * 0.5f;
+        float y = (event.getY(0) + event.getY(1)) * 0.5f;
+        float span = Math.max(1f, (float) Math.hypot(event.getX(1) - event.getX(0),
+                event.getY(1) - event.getY(0)));
+        if (previousSpan > 0f) {
+            float factor = span / previousSpan;
+            float fromX = previousFocusX;
+            float fromY = previousFocusY;
+            surface.queueEvent(() -> renderer.pinchZoom(factor, fromX, fromY, x, y));
+            surface.requestRender();
         }
+        previousSpan = span;
+        previousFocusX = x;
+        previousFocusY = y;
     }
 
-    private BoardSlot findDropSlot(Vector3 intended) {
-        return levelManager.findNearestSlot(intended, levelManager.getSlotRadius() * 1.55f);
+    private void cancelPendingGesture() {
+        if (!pendingInput.takeCancellation()) return;
+        if (levelManager != null) levelManager.cancelDraggedAnchor();
+        hasSample = false;
+        activeAnchor = null;
     }
 
-    private boolean isDropAllowed(BoardSlot slot) {
-        return slot != null && (slot == startSlot || !slot.isOccupied)
-                && levelManager.canReach(activeAnchor, slot.worldPos);
-    }
-
-    private Vector3 unprojectTouch(float touchX, float touchY, float planeZ) {
-        int width = (int) renderer.viewportWidth;
-        int height = (int) renderer.viewportHeight;
-        if (width <= 0 || height <= 0) return new Vector3(0, 0, 0);
-
-        float winY = height - touchY;
-
-        float[] invertedM = new float[16];
-        if (!Matrix.invertM(invertedM, 0, renderer.vpMatrix, 0)) {
-            return new Vector3(0, 0, 0);
+    private void processInput() {
+        cancelPendingGesture();
+        if (!hasSample && !pendingInput.poll(sample)) return;
+        if (!Arrays.equals(projection, renderer.vpMatrix)) {
+            System.arraycopy(renderer.vpMatrix, 0, projection, 0, projection.length);
+            projectionValid = Matrix.invertM(inverse, 0, projection, 0);
         }
 
-        float[] nearPoint = unprojectPoint(touchX, winY, 0.0f, width, height, invertedM);
-        float[] farPoint = unprojectPoint(touchX, winY, 1.0f, width, height, invertedM);
-
-        Vector3 rayOrigin = new Vector3(nearPoint[0], nearPoint[1], nearPoint[2]);
-        Vector3 rayDir = new Vector3(farPoint[0] - nearPoint[0], farPoint[1] - nearPoint[1], farPoint[2] - nearPoint[2]).normalize();
-
-        // Intersect with the board or the visible middle of the anchor's dome.
-        if (Math.abs(rayDir.z) > 1e-6f) {
-            float t = (planeZ - rayOrigin.z) / rayDir.z;
-            return new Vector3(rayOrigin.x + rayDir.x * t, rayOrigin.y + rayDir.y * t, planeZ);
-        }
-
-        return new Vector3(0, 0, 0);
+        long deadline = System.nanoTime() + INPUT_BUDGET_NS;
+        do {
+            hasSample = !handleTouch();
+        } while (System.nanoTime() < deadline && (hasSample || pendingInput.poll(sample)));
     }
 
-    private float[] unprojectPoint(float winX, float winY, float winZ, int width, int height, float[] invertedM) {
-        float xNdc = (2.0f * winX / width) - 1.0f;
-        float yNdc = (2.0f * winY / height) - 1.0f;
-        float zNdc = (2.0f * winZ) - 1.0f;
-
-        float[] in = new float[]{xNdc, yNdc, zNdc, 1.0f};
-        float[] out = new float[4];
-
-        Matrix.multiplyMV(out, 0, invertedM, 0, in, 0);
-
-        if (out[3] != 0.0f) {
-            out[0] /= out[3];
-            out[1] /= out[3];
-            out[2] /= out[3];
+    private boolean handleTouch() {
+        if (levelManager == null || !levelManager.isLevelActive()) {
+            activeAnchor = null;
+            return true;
         }
-        return out;
-    }
+        if (activeAnchor != null && levelManager.getDraggedAnchor() != activeAnchor) activeAnchor = null;
+        int action = sample.action;
+        if (action == MotionEvent.ACTION_DOWN && levelManager.getDraggedAnchor() != null) return true;
 
-    @SuppressWarnings("deprecation")
-    private void triggerHaptic() {
-        try {
-            if (vibrator != null && vibrator.hasVibrator()) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vibrator.vibrate(VibrationEffect.createOneShot(25, VibrationEffect.DEFAULT_AMPLITUDE));
-                } else {
-                    vibrator.vibrate(25);
-                }
+        float gripHeight = levelManager.getSlotRadius() * 0.35f;
+        if (action == MotionEvent.ACTION_DOWN) {
+            if (!unprojectTouch(sample.x, sample.y, gripHeight, hitPosition)) return true;
+            Anchor candidate = levelManager.findHitAnchor(hitPosition);
+            if (candidate == null) return true;
+            grabOffset.set(candidate.worldPos.x - hitPosition.x, candidate.worldPos.y - hitPosition.y, 0f);
+            levelManager.setDraggedAnchor(candidate);
+            if (levelManager.getDraggedAnchor() == candidate) {
+                activeAnchor = candidate;
+                dragStartX = sample.x;
+                dragStartY = sample.y;
+                surface.post(hapticFeedback);
             }
-        } catch (Exception ignored) {}
+        } else if (activeAnchor != null) {
+            // Project movement on the lifted grip plane so the peg stays under the finger.
+            if (!unprojectTouch(sample.x, sample.y, activeAnchor.worldPos.z + gripHeight, boardPosition)) {
+                if (action == MotionEvent.ACTION_UP) {
+                    levelManager.returnDraggedAnchor();
+                    activeAnchor = null;
+                }
+                return true;
+            }
+            float dragX = sample.x - dragStartX;
+            float dragY = sample.y - dragStartY;
+            if (dragX * dragX + dragY * dragY >= touchSlopSquared) {
+                levelManager.startFirstMove();
+            }
+            boardPosition.add(grabOffset);
+            boardPosition.z = 0f;
+            if (!levelManager.advanceDraggedAnchor(boardPosition.x, boardPosition.y, MAX_PATH_STEPS_PER_SLICE)) {
+                return false;
+            }
+            BoardSlot nearest = levelManager.findNearestSlot(boardPosition, levelManager.getSlotRadius() * 1.55f);
+            if (action == MotionEvent.ACTION_MOVE) {
+                levelManager.setHighlightedSlot(nearest, levelManager.canDropDraggedAnchor(nearest));
+            } else {
+                BoardSlot origin = activeAnchor.currentSlot;
+                if (levelManager.animateDraggedAnchorDrop(nearest) && nearest != origin) surface.post(hapticFeedback);
+                activeAnchor = null;
+            }
+        }
+        return true;
+    }
+
+    private boolean unprojectTouch(float touchX, float touchY, float planeZ, Vector3 out) {
+        float width = renderer.viewportWidth;
+        float height = renderer.viewportHeight;
+        if (width <= 0f || height <= 0f || !projectionValid) return false;
+
+        clip[0] = 2f * touchX / width - 1f;
+        clip[1] = 1f - 2f * touchY / height;
+        clip[3] = 1f;
+        clip[2] = -1f;
+        Matrix.multiplyMV(near, 0, inverse, 0, clip, 0);
+        clip[2] = 1f;
+        Matrix.multiplyMV(far, 0, inverse, 0, clip, 0);
+        if (Math.abs(near[3]) < 1e-6f || Math.abs(far[3]) < 1e-6f) return false;
+
+        float nearX = near[0] / near[3], nearY = near[1] / near[3], nearZ = near[2] / near[3];
+        float dx = far[0] / far[3] - nearX, dy = far[1] / far[3] - nearY;
+        float dz = far[2] / far[3] - nearZ;
+        if (Math.abs(dz) < 1e-6f) return false;
+        float t = (planeZ - nearZ) / dz;
+        out.set(nearX + dx * t, nearY + dy * t, planeZ);
+        return true;
+    }
+
+    private void triggerHaptic() {
+        if (hapticsEnabled.getAsBoolean()) surface.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
     }
 }

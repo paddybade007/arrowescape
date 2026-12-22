@@ -50,14 +50,16 @@ public class ShaderUtils {
 
         int[] linkStatus = new int[1];
         GLES30.glGetProgramiv(program, GLES30.GL_LINK_STATUS, linkStatus, 0);
+        GLES30.glDetachShader(program, vertexShader);
+        GLES30.glDetachShader(program, fragmentShader);
+        GLES30.glDeleteShader(vertexShader);
+        GLES30.glDeleteShader(fragmentShader);
+
         if (linkStatus[0] == 0) {
             Log.e(TAG, "Program linking failed:\n" + GLES30.glGetProgramInfoLog(program));
             GLES30.glDeleteProgram(program);
             return 0;
         }
-
-        GLES30.glDeleteShader(vertexShader);
-        GLES30.glDeleteShader(fragmentShader);
         return program;
     }
 

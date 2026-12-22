@@ -1,0 +1,51 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Left and right handles -->
+    <path
+        android:fillColor="#D98A16"
+        android:pathData="M12,11H7.5C6.7,11 6,11.7 6,12.5V15.5C6,20.8 9.9,25.2 15,26.1L15.6,23C11.9,22.3 9.2,19.2 9.2,15.5V14.2H12V11Z" />
+    <path
+        android:fillColor="#C6760E"
+        android:pathData="M36,11H40.5C41.3,11 42,11.7 42,12.5V15.5C42,20.8 38.1,25.2 33,26.1L32.4,23C36.1,22.3 38.8,19.2 38.8,15.5V14.2H36V11Z" />
+    <!-- Cup body base -->
+    <path
+        android:fillColor="#FFC83D"
+        android:pathData="M11.5,8H36.5V18.5C36.5,25.7 30.9,31.5 24,31.5C17.1,31.5 11.5,25.7 11.5,18.5V8Z" />
+    <!-- Right side shading for 3D curvature -->
+    <path
+        android:fillColor="#F0A51A"
+        android:pathData="M24,8H36.5V18.5C36.5,25.7 30.9,31.5 24,31.5C27.2,29.1 29.3,24.4 29.3,18.5V8H24Z" />
+    <!-- Left specular highlight -->
+    <path
+        android:fillColor="#FFF1A8"
+        android:fillAlpha="0.82"
+        android:pathData="M14.2,10.5H17.4V18.2C17.4,22.4 18.8,25.8 20.6,28.1C16.7,26.6 14.2,22.9 14.2,18.2V10.5Z" />
+    <!-- Rim lip -->
+    <path
+        android:fillColor="#FFE57F"
+        android:pathData="M10.2,6.2C10.2,5.5 10.8,5 11.5,5H36.5C37.2,5 37.8,5.5 37.8,6.2V8.2C37.8,8.9 37.2,9.4 36.5,9.4H11.5C10.8,9.4 10.2,8.9 10.2,8.2V6.2Z" />
+    <!-- Center star emblem -->
+    <path
+        android:fillColor="#FFF9D6"
+        android:pathData="M24,13.2L25.8,16.9L29.9,17.4L26.9,20.3L27.6,24.3L24,22.3L20.4,24.3L21.1,20.3L18.1,17.4L22.2,16.9Z" />
+    <!-- Stem -->
+    <path
+        android:fillColor="#EFA318"
+        android:pathData="M20.6,30.5H27.4V35.2L30.8,37.8H17.2L20.6,35.2Z" />
+    <path
+        android:fillColor="#FFE173"
+        android:pathData="M20.6,30.5H23.6V35.2L21.4,37.8H17.2L20.6,35.2Z" />
+    <!-- Stepped pedestal -->
+    <path
+        android:fillColor="#6A33B8"
+        android:pathData="M14.5,37.5H33.5C34.3,37.5 35,38.2 35,39V41.5H13V39C13,38.2 13.7,37.5 14.5,37.5Z" />
+    <path
+        android:fillColor="#4B1F8A"
+        android:pathData="M12,41H36C36.6,41 37,41.4 37,42V43.2C37,43.8 36.6,44.2 36,44.2H12C11.4,44.2 11,43.8 11,43.2V42C11,41.4 11.4,41 12,41Z" />
+    <path
+        android:fillColor="#F9CA48"
+        android:pathData="M16.5,39.1H31.5V40.3H16.5Z" />
+</vector>

@@ -1,0 +1,126 @@
+<resources>
+    <string name="leaderboard_title">Leaderboard</string>
+    <string name="rank_back">Close leaderboard</string>
+    <string name="rank_refresh">Refresh leaderboard</string>
+    <string name="rank_player_column">Player</string>
+    <string name="rank_levels_column">Levels</string>
+    <string name="rank_column">Rank</string>
+    <string name="rank_number">#%1$d</string>
+    <string name="rank_player_name">%1$s (You)</string>
+    <string name="rank_profile">Rank %1$s  ·  %2$s</string>
+    <string name="rank_unknown">—</string>
+    <string name="rank_sync_pending">Changes saved on this device. Sync pending.</string>
+    <string name="rank_loading">Loading rankings…</string>
+    <string name="rank_global">Global</string>
+    <string name="rank_weekly">Weekly</string>
+    <string name="rank_friends">Friends</string>
+    <string name="rank_highest_column">Level</string>
+    <string name="rank_level_value">Level %1$d</string>
+    <string name="rank_count_and_time">%1$s completed · %2$s</string>
+    <string name="rank_count_only">%1$s completed</string>
+    <string name="rank_week_info">Resets Monday · 00:00 UTC</string>
+    <string name="rank_week_empty">No clears this week</string>
+    <string name="rank_week_empty_detail">Clear a level to enter this week’s rankings.</string>
+    <string name="rank_friends_empty">No friends on your board yet</string>
+    <string name="rank_friends_empty_detail">Tap a player in Global or Weekly to add them to your Friends board.</string>
+    <string name="rank_scope_unavailable">This board is unavailable</string>
+    <string name="rank_scope_unavailable_detail">Try refreshing when the leaderboard is online.</string>
+    <string name="rank_friend_add">Add friend</string>
+    <string name="rank_friend_remove">Remove friend</string>
+    <string name="rank_friend_question_add">Add %1$s to your Friends leaderboard?</string>
+    <string name="rank_friend_question_remove">Remove %1$s from your Friends leaderboard?</string>
+    <string name="rank_friend_limit">Your Friends board can hold up to 30 friends.</string>
+    <string name="rank_waiting_player">Awaiting player</string>
+    <plurals name="rank_competitor_count">
+        <item quantity="one">%1$d player</item>
+        <item quantity="other">%1$d players</item>
+    </plurals>
+
+    <style name="RankTab" parent="RankText">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:background">@drawable/bg_rank_tab</item>
+        <item name="android:foreground">?android:attr/selectableItemBackground</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="RankAvatar" parent="RankText">
+        <item name="android:layout_width">38dp</item>
+        <item name="android:layout_height">38dp</item>
+        <item name="android:background">@drawable/bg_rank_avatar</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <string name="rank_empty">No players yet</string>
+    <string name="rank_empty_detail">New rankings will appear here after registration.</string>
+    <string name="rank_unconfigured">Leaderboard not connected</string>
+    <string name="rank_local_detail">Your name and completed levels are saved on this device.</string>
+    <string name="rank_offline">You’re offline</string>
+    <string name="rank_offline_detail">Keep playing. Your progress will sync when you reconnect.</string>
+    <string name="rank_error">Unable to refresh rankings</string>
+    <string name="rank_error_detail">Your progress is saved. Tap refresh to try again.</string>
+    <string name="rank_profile_error">Unable to open your profile</string>
+    <string name="rank_profile_detail">Your game progress is safe. Tap refresh to try again.</string>
+    <string name="rank_offline_cache">Offline · Saved rankings may be out of date.</string>
+    <string name="rank_error_cache">Refresh failed · Saved rankings may be out of date.</string>
+    <string name="rank_detected_username">Previous username found. Restore your player backup to edit it.</string>
+    <string name="rank_edit">Edit username</string>
+    <string name="rank_edit_short">Edit</string>
+    <string name="rank_save">Save</string>
+    <string name="rank_save_error">Could not save your name. Please try again.</string>
+    <string name="rank_name_taken">Username already taken</string>
+    <string name="rank_name_offline">Internet connection required to change your username.</string>
+    <string name="rank_username">Username</string>
+    <string name="rank_name_empty">Enter a username.</string>
+    <string name="rank_name_checking">Checking username…</string>
+    <string name="rank_name_available">✓ Username available</string>
+    <string name="rank_name_check_error">Could not verify username availability.</string>
+    <string name="rank_name_retry">Retry</string>
+    <string name="rank_name_saving">Saving username…</string>
+    <plurals name="rank_player_count">
+        <item quantity="one">%1$d Registered Player</item>
+        <item quantity="other">%1$d Registered Players</item>
+    </plurals>
+    <plurals name="rank_level_count">
+        <item quantity="one">%1$d Level</item>
+        <item quantity="other">%1$d Levels</item>
+    </plurals>
+
+    <style name="RankButton" parent="">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:padding">12dp</item>
+        <item name="android:background">@android:color/transparent</item>
+        <item name="android:foreground">?android:attr/selectableItemBackgroundBorderless</item>
+        <item name="android:scaleType">fitCenter</item>
+    </style>
+    <style name="RankText" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">#064A35</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:gravity">center</item>
+    </style>
+    <style name="RankLabel" parent="RankText">
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="RankPopup" parent="@android:style/Theme.Material.Light.Dialog.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
+    </style>
+
+    <style name="RankEditor" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#395D50</item>
+        <item name="android:windowBackground">@drawable/bg_bottom_bar</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+</resources>

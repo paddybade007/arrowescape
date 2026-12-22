@@ -1,19 +1,58 @@
+# Gradle files
 .gradle/
-.kotlin/
+**/build/
+.gradle-cache/
+
+# Android Studio files
 .idea/
-build/
+*.iml
+*.ipr
+*.iws
+
+# Local configuration
 local.properties
+
+# Generated files
 captures/
 .externalNativeBuild/
 .cxx/
-*.iml
+.kotlin/
+out/
+*.class
+*.dex
+
+# APK and AAB files
 *.apk
 *.aab
+*.ap_
+
+# Signing keys and credentials
 *.jks
 *.keystore
 keystore.properties
 key.properties
+signing.properties
+secrets.properties
+
+# Environment files
 .env
 .env.*
 !.env.example
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+*.hprof
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Native build files
+obj/
+
+# Project release and QA files
 /app/release/
+/.self-healing/

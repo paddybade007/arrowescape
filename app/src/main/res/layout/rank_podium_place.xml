@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:padding="6dp">
+
+    <ImageView
+        android:id="@+id/rank_medal"
+        android:layout_width="27dp"
+        android:layout_height="23dp"
+        android:contentDescription="@null"
+        android:src="@drawable/ic_medal" />
+
+    <TextView android:id="@+id/rank_avatar_initials" style="@style/RankAvatar"
+        android:layout_marginVertical="4dp" />
+
+    <TextView android:id="@+id/rank_position" style="@style/RankText"
+        android:textSize="12sp" android:textStyle="bold" />
+
+    <TextView android:id="@+id/rank_name" style="@style/RankText"
+        android:layout_width="match_parent" android:ellipsize="end" android:maxLines="1"
+        android:textSize="13sp" android:textStyle="bold" />
+
+    <TextView android:id="@+id/rank_levels" style="@style/RankText"
+        android:layout_width="match_parent" android:ellipsize="end" android:maxLines="1"
+        android:textSize="11sp" />
+
+    <TextView android:id="@+id/rank_time" style="@style/RankText"
+        android:layout_width="match_parent" android:maxLines="1"
+        android:textSize="10sp" />
+</LinearLayout>

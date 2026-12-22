@@ -2,107 +2,135 @@ package com.paddy.ropeescape.gfx;
 
 import android.opengl.GLES30;
 
-public class RopeShader {
-    private static final String VERTEX_SHADER =
-            "#version 300 es\n" +
-            "uniform mat4 u_MVPMatrix;\n" +
-            "uniform mat4 u_ModelMatrix;\n" +
-            "in vec3 a_Position;\n" +
-            "in vec3 a_Normal;\n" +
-            "in vec2 a_TexCoord;\n" +
-            "out vec3 v_WorldPos;\n" +
-            "out vec3 v_Normal;\n" +
-            "out vec2 v_TexCoord;\n" +
-            "out vec4 v_ClipPos;\n" +
-            "void main() {\n" +
-            "    v_WorldPos = vec3(u_ModelMatrix * vec4(a_Position, 1.0));\n" +
-            "    v_Normal = mat3(u_ModelMatrix) * a_Normal;\n" +
-            "    v_TexCoord = a_TexCoord;\n" +
-            "    v_ClipPos = u_MVPMatrix * vec4(a_Position, 1.0);\n" +
-            "    gl_Position = v_ClipPos;\n" +
-            "}\n";
+import com.paddy.ropeescape.game.CordFinish;
 
-    private static final String FRAGMENT_SHADER =
-            "#version 300 es\n" +
-            "precision highp float;\n" +
-            "uniform vec4 u_BaseColor;\n" +
-            "uniform vec3 u_LightDir;\n" +
-            "uniform vec3 u_ViewPos;\n" +
-            "uniform float u_Aspect;\n" +
-            "uniform int u_CrossingCount;\n" +
-            "uniform vec4 u_Crossings[" + RopeCrossingLighting.MAX_SPOTS + "];\n" +
-            "in vec3 v_WorldPos;\n" +
-            "in vec3 v_Normal;\n" +
-            "in vec2 v_TexCoord;\n" +
-            "in vec4 v_ClipPos;\n" +
-            "out vec4 fragColor;\n" +
-            "const float TAU = 6.2831853;\n" +
-            "void main() {\n" +
-            "    vec3 normal = normalize(v_Normal);\n" +
-            "    vec3 light = normalize(u_LightDir);\n" +
-            "    vec3 view = normalize(u_ViewPos - v_WorldPos);\n" +
-            "    vec3 halfVector = normalize(light + view);\n" +
-            "    float wrap = v_TexCoord.x;\n" +
-            "    float turns = v_TexCoord.y;\n" +
-            "    float strand = wrap - turns;\n" +
-            "    float crest = cos(TAU * 3.0 * strand);\n" +
-            "    float seamShade = mix(0.72, 1.0, smoothstep(-0.97, -0.25, crest));\n" +
-            "\n" +
-            "    // Fine fibers follow the twist, with slight variation across the yarn.\n" +
-            "    float fiber = 72.0 * strand + 6.0 * turns;\n" +
-            "    fiber += 0.24 * sin(TAU * (17.0 * wrap - 11.0 * turns));\n" +
-            "    float fiberVisibility = 1.0 - smoothstep(0.22, 0.65, fwidth(fiber));\n" +
-            "    float grain = 1.0 + 0.10 * fiberVisibility * cos(TAU * fiber);\n" +
-            "    grain += 0.045 * sin(TAU * (25.0 * strand + 3.0 * turns));\n" +
-            "\n" +
-            "    float diffuse = max(dot(normal, light), 0.0);\n" +
-            "    float softHighlight = pow(max(dot(normal, halfVector), 0.0), 10.0);\n" +
-            "    vec3 dyedFiber = mix(u_BaseColor.rgb, vec3(1.0), 0.09);\n" +
-            "    vec3 color = dyedFiber * (0.60 + 0.49 * diffuse) * seamShade * grain;\n" +
-            "    color += 0.06 * softHighlight * dyedFiber;\n" +
-            "    vec2 screen = v_ClipPos.xy / v_ClipPos.w * vec2(u_Aspect, 1.0);\n" +
-            "    float shadow = 0.0;\n" +
-            "    float edgeLight = 0.0;\n" +
-            "    for (int i = 0; i < u_CrossingCount; i++) {\n" +
-            "        vec4 spot = u_Crossings[i];\n" +
-            "        vec2 offset = (screen - spot.xy) * spot.z;\n" +
-            "        float falloff = 1.0 - smoothstep(0.12, 1.0, dot(offset, offset));\n" +
-            "        shadow = max(shadow, -spot.w * falloff);\n" +
-            "        edgeLight = max(edgeLight, spot.w * falloff);\n" +
-            "    }\n" +
-            "    color = color * (1.0 - shadow) + edgeLight * dyedFiber * (0.35 + 0.65 * diffuse);\n" +
-            "    fragColor = vec4(color, u_BaseColor.a);\n" +
-            "}\n";
+/** Cord finishes share the same tube geometry, depth and crossing shadows. */
+final class RopeShader {
+    private static final String VERTEX_SHADER = """
+            #version 300 es
+            layout(location=0) in vec3 a_Position;
+            layout(location=1) in vec3 a_Normal;
+            layout(location=2) in vec2 a_CordUv;
+            uniform mat4 u_VP;
+            out highp vec3 v_Position;
+            out mediump vec3 v_Normal;
+            layout(location=3) in vec4 a_TangentRadius;
+            uniform mediump int u_Finish;
+            out highp vec2 v_CordUv;
+            out mediump vec3 v_Tangent;
+            void main() {
+                v_Position = a_Position;
+                v_Normal = a_Normal;
+                v_CordUv = a_CordUv;
+                v_Tangent = a_TangentRadius.xyz;
+                if (u_Finish == 1) {
+                    // A ply repeats in roughly 0.84 diameters along the arc.
+                    v_CordUv.y *= 1.8;
+                    float wave = cos(6.2831853 * (3.0 * v_CordUv.x + v_CordUv.y));
+                    v_Position += a_Normal * (a_TangentRadius.w * (0.012 + 0.043 * wave));
+                }
+                gl_Position = u_VP * vec4(v_Position, 1.0);
+            }
+            """;
 
-    public int program;
-    public int uMVPMatrixLoc;
-    public int uModelMatrixLoc;
-    public int uBaseColorLoc;
-    public int uLightDirLoc;
-    public int uViewPosLoc;
-    public int uAspectLoc;
-    public int uCrossingCountLoc;
-    public int uCrossingsLoc;
-    public int aPositionLoc;
-    public int aNormalLoc;
-    public int aTexCoordLoc;
+    private static final String FRAGMENT_SHADER = """
+            #version 300 es
+            precision mediump float;
+            uniform vec4 u_BaseColor;
+            uniform vec3 u_Light;
+            uniform vec3 u_Eye;
+            uniform highp mat4 u_VP;
+            uniform highp vec3 u_Screen;
+            uniform int u_CrossingCount;
+            uniform mediump int u_Finish;
+            #define MAX_SPOTS %d
+            uniform highp vec4 u_Crossings[MAX_SPOTS];
+            uniform highp float u_DepthLimits[MAX_SPOTS];
+            in highp vec3 v_Position;
+            in mediump vec3 v_Normal;
+            in highp vec2 v_CordUv;
+            in mediump vec3 v_Tangent;
+            out vec4 fragColor;
+            void main() {
+                vec3 normal = normalize(v_Normal);
+                vec3 view = normalize(u_Eye - v_Position);
+                vec3 halfway = normalize(u_Light + view);
+                float lit = clamp(dot(normal, u_Light) * 0.78 + 0.22, 0.0, 1.0);
+                float gloss = max(dot(normal, halfway), 0.0);
+                float broad = pow(gloss, 7.0);
+                float highlight = 0.052 * broad;
+                float textureShade = 1.0;
+                if (u_Finish == 1) {
+                    // Rotate the shading normal across each rounded strand. The two
+                    // components follow the circumferential and axial phase gradients.
+                    highp float phase = 3.0 * v_CordUv.x + v_CordUv.y;
+                    float coverage = 1.0 - smoothstep(0.18, 0.48, fwidth(phase));
+                    float arc = fract(phase + 0.5) - 0.5;
+                    float seam = smoothstep(0.36, 0.50, abs(arc));
+                    vec3 axis = normalize(v_Tangent);
+                    vec3 across = 0.63 * cross(axis, normal) + 0.78 * axis;
+                    vec3 ply = normalize(normal + across * (0.91 * arc * coverage));
+                    float facing = clamp(dot(normal, view), 0.0, 1.0);
+                    float edge = smoothstep(0.06, 0.64, facing);
+                    float crown = 1.0 - smoothstep(0.10, 0.49, abs(arc));
+                    lit = clamp(dot(ply, u_Light) * 0.70 + 0.37, 0.0, 1.0);
+                    textureShade = (0.43 + 0.63 * edge)
+                            * (1.0 + coverage * (0.065 * crown - 0.28 * seam));
+                    float shine = clamp(dot(ply, halfway), 0.0, 1.0);
+                    float streak = pow(shine, 52.0) * (0.22 + 0.78 * crown);
+                    highlight = (0.10 * pow(shine, 9.0) + 0.54 * streak)
+                            * (1.0 - seam * coverage) * edge;
+                } else if (u_Finish == 2) {
+                    float rib = 12.0 * v_CordUv.x;
+                    float coverage = 1.0 - smoothstep(0.12, 0.45, fwidth(rib));
+                    textureShade += 0.075 * coverage * cos(6.2831853 * rib);
+                    highlight = 0.09 * broad + 0.05 * pow(gloss, 18.0);
+                }
+                float bounce = (1.0 - lit) * max(normal.y * -0.55 + normal.x * 0.3, 0.0);
+                vec3 dye = mix(u_BaseColor.rgb, vec3(0.77, 0.74, 0.69), u_Finish == 1 ? 0.025 : 0.10);
+                vec3 color = dye * (0.49 + 0.49 * lit + 0.08 * bounce) * textureShade;
+                color += highlight * vec3(1.0, 0.94, 0.86);
+                highp vec2 screen = (2.0 * gl_FragCoord.xy - u_Screen.xy) * u_Screen.z;
+                highp float depth = u_VP[2][3] != 0.0 ? gl_FragCoord.w : v_Position.z;
+                float shadow = 0.0;
+                for (int i = 0; i < u_CrossingCount; i++) {
+                    highp vec4 spot = u_Crossings[i];
+                    highp vec2 offset = (screen - spot.xy) * spot.z;
+                    float falloff = 1.0 - smoothstep(0.08, 1.0, dot(offset, offset));
+                    float receivesShadow = step(depth, u_DepthLimits[i]);
+                    shadow = max(shadow, spot.w * falloff * receivesShadow);
+                }
+                fragColor = vec4(color * (1.0 - shadow), 1.0);
+            }
+            """.replace("%d", Integer.toString(RopeCrossingLighting.MAX_SPOTS));
 
-    public RopeShader() {
-        program = ShaderUtils.createProgram(VERTEX_SHADER, FRAGMENT_SHADER);
-        uMVPMatrixLoc = GLES30.glGetUniformLocation(program, "u_MVPMatrix");
-        uModelMatrixLoc = GLES30.glGetUniformLocation(program, "u_ModelMatrix");
-        uBaseColorLoc = GLES30.glGetUniformLocation(program, "u_BaseColor");
-        uLightDirLoc = GLES30.glGetUniformLocation(program, "u_LightDir");
-        uViewPosLoc = GLES30.glGetUniformLocation(program, "u_ViewPos");
-        uAspectLoc = GLES30.glGetUniformLocation(program, "u_Aspect");
-        uCrossingCountLoc = GLES30.glGetUniformLocation(program, "u_CrossingCount");
-        uCrossingsLoc = GLES30.glGetUniformLocation(program, "u_Crossings[0]");
-        aPositionLoc = GLES30.glGetAttribLocation(program, "a_Position");
-        aNormalLoc = GLES30.glGetAttribLocation(program, "a_Normal");
-        aTexCoordLoc = GLES30.glGetAttribLocation(program, "a_TexCoord");
+    private final int program = ShaderUtils.createProgram(VERTEX_SHADER, FRAGMENT_SHADER);
+    private final int vp = GLES30.glGetUniformLocation(program, "u_VP");
+    private final int baseColor = GLES30.glGetUniformLocation(program, "u_BaseColor");
+    private final int light = GLES30.glGetUniformLocation(program, "u_Light");
+    private final int eye = GLES30.glGetUniformLocation(program, "u_Eye");
+    private final int screen = GLES30.glGetUniformLocation(program, "u_Screen");
+    private final int finishLocation = GLES30.glGetUniformLocation(program, "u_Finish");
+    private final int crossingCount = GLES30.glGetUniformLocation(program, "u_CrossingCount");
+    private final int crossings = GLES30.glGetUniformLocation(program, "u_Crossings[0]");
+    private final int depthLimits = GLES30.glGetUniformLocation(program, "u_DepthLimits[0]");
+
+    void begin(float[] viewProjection, float[] lightDirection, float[] viewPosition,
+               float width, float height, CordFinish finish) {
+        GLES30.glUseProgram(program);
+        GLES30.glUniformMatrix4fv(vp, 1, false, viewProjection, 0);
+        GLES30.glUniform3fv(light, 1, lightDirection, 0);
+        GLES30.glUniform3fv(eye, 1, viewPosition, 0);
+        GLES30.glUniform1i(finishLocation, 1); // The shader uses 1 for Soft braid.
+        GLES30.glUniform3f(screen, width, height, 1f / Math.max(1f, height));
     }
 
-    public void use() {
-        GLES30.glUseProgram(program);
+    void setMaterial(float[] color, RopeCrossingLighting.ProjectedRope crossingLight) {
+        GLES30.glUniform4fv(baseColor, 1, color, 0);
+        GLES30.glUniform1i(crossingCount, crossingLight.spotCount);
+        if (crossingLight.spotCount > 0) {
+            GLES30.glUniform4fv(crossings, crossingLight.spotCount, crossingLight.spots, 0);
+            GLES30.glUniform1fv(depthLimits, crossingLight.spotCount, crossingLight.depthLimits, 0);
+        }
     }
 }

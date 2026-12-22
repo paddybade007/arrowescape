@@ -4,12 +4,14 @@ public class Particle {
     public final Vector3 pos = new Vector3();
     public final Vector3 prevPos = new Vector3();
     public final Vector3 velocity = new Vector3();
+    // World position before this input increment or simulation step. Unlike prevPos,
+    // this remains fixed while corrections change the Verlet velocity.
+    final Vector3 contactOrigin = new Vector3();
     public float invMass = 1.0f;
     public boolean pinned = false;
 
     public Particle(float x, float y, float z, float invMass) {
-        this.pos.set(x, y, z);
-        this.prevPos.set(x, y, z);
+        setPosition(x, y, z);
         this.invMass = invMass;
         this.pinned = (invMass <= 0.0001f);
     }
@@ -17,7 +19,14 @@ public class Particle {
     public void setPosition(float x, float y, float z) {
         this.pos.set(x, y, z);
         this.prevPos.set(x, y, z);
+        contactOrigin.set(pos);
         this.velocity.set(0, 0, 0);
+    }
+
+    // Leave just a fraction of the constraint displacement as elastic recoil.
+    void project(float dx, float dy, float dz) {
+        pos.add(dx, dy, dz);
+        prevPos.add(0.72f * dx, 0.72f * dy, 0.72f * dz);
     }
 
     public void updateVerlet(float dt, float damping, Vector3 gravity) {

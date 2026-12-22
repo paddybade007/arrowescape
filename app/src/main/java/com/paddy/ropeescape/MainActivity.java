@@ -5,29 +5,44 @@ import android.animation.ObjectAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.opengl.GLSurfaceView;
 import android.os.Bundle;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.animation.LinearInterpolator;
-import android.widget.BaseAdapter;
 import android.widget.Button;
-import android.widget.GridView;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.Switch;
 import android.widget.TextView;
+
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.paddy.ropeescape.audio.SoundManager;
 import com.paddy.ropeescape.data.GamePreferences;
+import com.paddy.ropeescape.game.BoardTheme;
+import com.paddy.ropeescape.game.CordFinish;
 import com.paddy.ropeescape.game.LevelManager;
 import com.paddy.ropeescape.gfx.GameRenderer;
 import com.paddy.ropeescape.input.TouchController;
+import com.paddy.ropeescape.leaderboard.LeaderboardActivity;
+import com.paddy.ropeescape.leaderboard.LeaderboardRepository;
 
 import java.util.Locale;
 
@@ -39,20 +54,26 @@ public class MainActivity extends Activity implements LevelManager.LevelListener
     private GamePreferences preferences;
     private SoundManager soundManager;
 
-    private TextView txtCoins;
     private TextView txtLevelTitle;
     private LinearLayout timerPanel;
     private TextView txtTimer;
-    private Button btnUndo;
-    private AlertDialog actionDialog;
+    private Dialog actionDialog;
+    private Dialog resultDialog;
+    private boolean completionHandled;
+    private long levelStartedAtMs;
     private AnimatorSet startupProgress;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
         setContentView(R.layout.activity_main);
 
         preferences = new GamePreferences(this);
+        updateThemeContrast();
+        LeaderboardRepository.get(this).start();
         soundManager = new SoundManager();
         soundManager.setSoundEnabled(preferences.isSoundEnabled());
 
@@ -61,13 +82,15 @@ public class MainActivity extends Activity implements LevelManager.LevelListener
 
         levelManager = new LevelManager(this);
         levelManager.setListener(this);
+        levelManager.setTimerEnabled(preferences.isTimerEnabled());
         touchController.setLevelManager(levelManager);
 
         int savedLevel = preferences.getCurrentLevel();
-        boolean woodenBoard = preferences.isWoodenBoard();
+        CordFinish cordFinish = preferences.getCordFinish();
         glSurfaceView.queueEvent(() -> {
             gameRenderer.setLevelManager(levelManager);
-            gameRenderer.setWoodenBoard(woodenBoard);
+            gameRenderer.setView2D(true);
+            gameRenderer.setCordFinish(cordFinish);
             levelManager.loadLevel(savedLevel);
         });
 
@@ -104,40 +127,77 @@ public class MainActivity extends Activity implements LevelManager.LevelListener
     }
 
     private void initViews() {
-        txtCoins = findViewById(R.id.txt_coins);
         txtLevelTitle = findViewById(R.id.txt_level_title);
+        if (android.os.Build.VERSION.SDK_INT < 26) {
+            txtLevelTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14);
+        }
         timerPanel = findViewById(R.id.timer_panel);
         txtTimer = findViewById(R.id.txt_timer);
-        btnUndo = findViewById(R.id.btn_undo);
-        Button btnRestart = findViewById(R.id.btn_restart);
-        ImageButton btnSettings = findViewById(R.id.btn_settings);
+        protectGameControls();
+        ImageView btnSettings = findViewById(R.id.btn_settings);
 
-        txtCoins.setText(String.valueOf(preferences.getCoins()));
 
         btnSettings.setOnClickListener(v -> showSettingsDialog());
+        findViewById(R.id.hud_level_badge).setOnClickListener(v -> openLevelMenu());
+    }
 
-        findViewById(R.id.btn_levels).setOnClickListener(v -> openLevelMenu());
-        btnUndo.setOnClickListener(v -> glSurfaceView.queueEvent(levelManager::undoMove));
-        btnRestart.setOnClickListener(v -> glSurfaceView.queueEvent(() -> {
-            if (levelManager.isLevelActive()) {
-                runOnUiThread(soundManager::playPenaltySound);
-                levelManager.restartCurrentLevel();
+    private void updateThemeContrast() {
+        WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(),
+                getWindow().getDecorView());
+        bars.setAppearanceLightStatusBars(true);
+        bars.setAppearanceLightNavigationBars(true);
+    }
+
+    // Called on the GL thread so the artwork follows the board that is actually loaded.
+    private void refreshBoardTheme(int levelNumber) {
+        BoardTheme theme = preferences.getBoardTheme(levelNumber);
+        gameRenderer.setBoardTheme(theme);
+        runOnUiThread(() -> applyHudTheme(theme));
+    }
+
+    private void applyHudTheme(BoardTheme theme) {
+        txtLevelTitle.setTextColor(theme.hudInk);
+        txtTimer.setTextColor(theme.hudInk);
+        ImageView clock = findViewById(R.id.hud_clock_icon);
+        clock.setColorFilter(theme.hudInk);
+    }
+
+    private void protectGameControls() {
+        View top = findViewById(R.id.top_hud);
+        int topPadding = top.getPaddingTop();
+        View badge = findViewById(R.id.hud_level_badge);
+        int preferredBadgeWidth = badge.getLayoutParams().width;
+        int timerWidth = timerPanel.getLayoutParams().width;
+        top.addOnLayoutChangeListener((v, left, y, right, bottom, oldLeft, oldY, oldRight, oldBottom) -> {
+            if (bottom != oldBottom) glSurfaceView.queueEvent(() -> gameRenderer.setHudBottom(bottom));
+            int contentWidth = right - left - v.getPaddingLeft() - v.getPaddingRight();
+            int room = (contentWidth - timerWidth) / 2 - dp(8);
+            ViewGroup.LayoutParams badgeSize = badge.getLayoutParams();
+            int width = Math.max(0, Math.min(preferredBadgeWidth, room));
+            if (badgeSize.width != width) {
+                badgeSize.width = width;
+                badge.setLayoutParams(badgeSize);
             }
-        }));
-        Button theme = findViewById(R.id.btn_theme);
-        updateThemeDescription(theme);
-        theme.setOnClickListener(v -> showBoardThemePicker(theme));
+        });
+        ViewCompat.setOnApplyWindowInsetsListener(top, (view, insets) -> {
+            Insets safe = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.displayCutout());
+            int sidePadding = Math.max(dp(16), Math.max(safe.left, safe.right));
+            view.setPadding(sidePadding, Math.max(topPadding, safe.top + dp(8)),
+                    sidePadding, view.getPaddingBottom());
+            return insets;
+        });
     }
 
     private void initOpenGL() {
         glSurfaceView = findViewById(R.id.gl_surface_view);
         glSurfaceView.setEGLContextClientVersion(3); // OpenGL ES 3.0
 
-        gameRenderer = new GameRenderer(this);
+        gameRenderer = new GameRenderer(getResources());
         glSurfaceView.setRenderer(gameRenderer);
         glSurfaceView.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
 
-        touchController = new TouchController(this, gameRenderer);
+        touchController = new TouchController(glSurfaceView, gameRenderer, preferences::isHapticsEnabled);
         glSurfaceView.setOnTouchListener(touchController);
     }
 
@@ -151,12 +211,20 @@ public class MainActivity extends Activity implements LevelManager.LevelListener
     @Override
     protected void onPause() {
         if (soundManager != null) soundManager.pause();
-        if (glSurfaceView != null) glSurfaceView.onPause();
+        if (glSurfaceView != null) {
+            glSurfaceView.queueEvent(() -> {
+                touchController.cancelDrag();
+                gameRenderer.resetSimulationClock();
+            });
+            glSurfaceView.onPause();
+        }
         super.onPause();
     }
 
     @Override
     protected void onDestroy() {
+        dismissActionDialog();
+        dismissResultDialog();
         if (startupProgress != null) startupProgress.cancel();
         findViewById(R.id.startup_loader).animate().cancel();
         if (soundManager != null) soundManager.release();
@@ -166,16 +234,25 @@ public class MainActivity extends Activity implements LevelManager.LevelListener
     // --- LEVEL LISTENER CALLBACKS ---
 
     @Override
-    public void onLevelLoaded(int levelNumber, int timerSeconds, int coins) {
+    public void onLevelLoaded(int levelNumber, int timerSeconds) {
         touchController.resetDrag();
+        gameRenderer.resetCamera();
+        refreshBoardTheme(levelNumber);
         runOnUiThread(() -> {
-            txtLevelTitle.setText("Level " + levelNumber);
-            txtCoins.setText(String.valueOf(preferences.getCoins()));
-            updateUndoButton(0);
+            completionHandled = false;
+            dismissResultDialog();
+            SpannableString levelTitle = new SpannableString("Level " + levelNumber
+                    + (levelNumber % 50 == 0 ? " · Master" : levelNumber % 10 == 0 ? " · Challenge" : ""));
+            levelTitle.setSpan(new ForegroundColorSpan(0xFF493297), 0, 5,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            levelTitle.setSpan(new ForegroundColorSpan(0xFFAE2261), 6, levelTitle.length(),
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            txtLevelTitle.setText(levelTitle);
 
-            if (timerSeconds > 0) {
+
+            if (timerSeconds > 0 && preferences.isTimerEnabled()) {
                 timerPanel.setVisibility(View.VISIBLE);
-                updateTimerText(timerSeconds);
+                updateTimerText(0);
             } else {
                 timerPanel.setVisibility(View.GONE);
             }
@@ -183,11 +260,14 @@ public class MainActivity extends Activity implements LevelManager.LevelListener
     }
 
     @Override
+    public void onFirstMoveStarted() {
+        levelStartedAtMs = android.os.SystemClock.elapsedRealtime();
+        onTimerTick(levelManager.getDisplayedTimerSeconds());
+    }
+
+    @Override
     public void onMoveMade(int totalMoves) {
-        runOnUiThread(() -> {
-            updateUndoButton(totalMoves);
-            soundManager.playSnapSound();
-        });
+        runOnUiThread(soundManager::playSnapSound);
     }
 
     @Override
@@ -195,7 +275,6 @@ public class MainActivity extends Activity implements LevelManager.LevelListener
         soundManager.playPickupSound();
     }
 
-    @Override
     public void onRopeWrapped() {
         soundManager.playWrapSound();
     }
@@ -206,18 +285,12 @@ public class MainActivity extends Activity implements LevelManager.LevelListener
     }
 
     @Override
-    public void onMoveUndone(int totalMoves) {
-        runOnUiThread(() -> updateUndoButton(totalMoves));
-    }
-
-    private void updateUndoButton(int moveCount) {
-        btnUndo.setEnabled(moveCount > 0);
-        btnUndo.setAlpha(moveCount > 0 ? 1f : 0.58f);
-    }
-
-    @Override
     public void onTimerTick(int remainingSeconds) {
-        runOnUiThread(() -> updateTimerText(remainingSeconds));
+        runOnUiThread(() -> {
+            if (preferences.isTimerEnabled()) {
+                updateTimerText(remainingSeconds);
+            }
+        });
     }
 
     private void updateTimerText(int remainingSeconds) {
@@ -227,17 +300,35 @@ public class MainActivity extends Activity implements LevelManager.LevelListener
     }
 
     @Override
-    public void onLevelCompleted(int levelNumber, int nextLevelNumber, int earnedCoins) {
+    public void onLevelCompleted(int levelNumber, int nextLevelNumber) {
+        int completedMoves = levelManager.getMoveCount();
+        long clearTimeMs = levelStartedAtMs > 0
+                ? Math.max(1L, android.os.SystemClock.elapsedRealtime() - levelStartedAtMs)
+                : 1000L;
+        long completedAt = System.currentTimeMillis();
+        int elapsedSeconds = (int) (clearTimeMs / 1000);
         runOnUiThread(() -> {
-            preferences.addCoins(earnedCoins);
-            preferences.setCurrentLevel(nextLevelNumber);
+            if (completionHandled) return;
+            completionHandled = true;
+            boolean practice = levelNumber > preferences.getHighestUnlockedLevel();
+            int completedBefore = preferences.getCompletedLevelCount();
+            GamePreferences.RankingProgress before = preferences.rankingProgress();
+            boolean updated = !practice && preferences.recordLevelCompletion(
+                    levelNumber, nextLevelNumber, clearTimeMs, completedAt);
+            if (updated) {
+                LeaderboardRepository.get(this).scheduleSync();
+            }
             if (isFinishing() || isDestroyed()) return;
 
+            boolean newlyCompleted = !practice && preferences.getCompletedLevelCount() > completedBefore;
+            boolean newBestTime = !practice && updated && !newlyCompleted
+                    && (levelNumber > before.bestLevel || clearTimeMs < before.bestTimeMs);
+
             dismissActionDialog();
-            updateUndoButton(0);
+
             soundManager.playWinSound();
-            txtCoins.setText(String.valueOf(preferences.getCoins()));
-            showLevelCompleteDialog(levelNumber, earnedCoins);
+            showLevelCompleteDialog(levelNumber, nextLevelNumber, completedMoves,
+                    elapsedSeconds, practice, newlyCompleted, newBestTime);
         });
     }
 
@@ -247,7 +338,7 @@ public class MainActivity extends Activity implements LevelManager.LevelListener
             if (isFinishing() || isDestroyed()) return;
 
             dismissActionDialog();
-            updateUndoButton(0);
+
             soundManager.playPenaltySound();
             showLevelFailedDialog();
         });
@@ -265,89 +356,17 @@ public class MainActivity extends Activity implements LevelManager.LevelListener
 
     private void showLevelMenu(int[] levels, int currentLevel) {
         if (isFinishing() || isDestroyed() || levels.length == 0) return;
-
         int unlocked = preferences.getHighestUnlockedLevel();
-        GridView grid = new GridView(this);
-        grid.setNumColumns(5);
-        grid.setHorizontalSpacing(dp(6));
-        grid.setVerticalSpacing(dp(6));
-        grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
-        grid.setPadding(dp(12), dp(10), dp(12), dp(10));
-        grid.setClipToPadding(false);
-        grid.setBackground(roundedPanel("#E8EAFE", "#F5F4FF", 14));
-
-        int currentIndex = 0;
-        for (int i = 0; i < levels.length; i++) {
-            if (levels[i] == currentLevel) currentIndex = i;
-        }
-
-        grid.setAdapter(new BaseAdapter() {
-            @Override
-            public int getCount() {
-                return levels.length;
-            }
-
-            @Override
-            public Integer getItem(int position) {
-                return levels[position];
-            }
-
-            @Override
-            public long getItemId(int position) {
-                return levels[position];
-            }
-
-            @Override
-            public View getView(int position, View recycled, ViewGroup parent) {
-                Button tile = recycled instanceof Button ? (Button) recycled : createLevelTile();
-                int level = levels[position];
-                boolean available = level <= unlocked;
-                boolean current = level == currentLevel;
-                tile.setText(Integer.toString(level));
-                tile.setEnabled(available);
-                tile.setContentDescription("Level " + level + (current ? ", current" : available ? "" : ", locked"));
-                tile.setTextColor(Color.parseColor(available ? "#FFFFFF" : "#596384"));
-                GradientDrawable background = available
-                        ? roundedPanel(current ? "#8747E6" : "#3388FF", current ? "#593CC5" : "#245BC8", 13)
-                        : roundedPanel("#E2E5F5", "#D5DBF1", 13);
-                tile.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x35FFFFFF),
-                        background, null));
-                tile.setOnClickListener(available ? v -> {
-                    dismissActionDialog();
-                    glSurfaceView.queueEvent(() -> {
-                        if (levelManager.isLevelActive() && levelManager.getCurrentLevelNumber() == level) return;
-                        preferences.setCurrentLevel(level);
-                        levelManager.loadLevel(level);
-                    });
-                } : null);
-                return tile;
-            }
-        });
-        grid.setSelection((currentIndex / 5) * 5);
-
-        LinearLayout content = new LinearLayout(this);
-        content.setPadding(dp(10), 0, dp(10), 0);
-        int height = Math.min(dp(410), getResources().getDisplayMetrics().heightPixels / 2);
-        content.addView(grid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height));
-
         dismissActionDialog();
-        actionDialog = new AlertDialog.Builder(this)
-                .setTitle("Levels")
-                .setView(content)
-                .setNegativeButton("Close", null)
-                .show();
-    }
-
-    private Button createLevelTile() {
-        Button tile = new Button(this);
-        tile.setLayoutParams(new android.widget.AbsListView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
-        tile.setPadding(0, 0, 0, 0);
-        tile.setMinWidth(0);
-        tile.setMinHeight(0);
-        tile.setTextSize(14);
-        tile.setTypeface(null, android.graphics.Typeface.BOLD);
-        return tile;
+        actionDialog = new LevelMapDialog(this, levels, currentLevel, unlocked, level -> {
+            dismissActionDialog();
+            glSurfaceView.queueEvent(() -> {
+                if (levelManager.isLevelActive() && levelManager.getCurrentLevelNumber() == level) return;
+                if (level <= unlocked) preferences.setCurrentLevel(level);
+                levelManager.loadLevel(level);
+            });
+        }, this::showSettingsDialog);
+        actionDialog.show();
     }
 
     private int dp(float value) {
@@ -372,196 +391,381 @@ public class MainActivity extends Activity implements LevelManager.LevelListener
         soundManager.playPopSound();
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        dialog.setContentView(createSettingsDialogView(dialog));
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable surface = new GradientDrawable();
+        surface.setColor(Color.WHITE);
+        surface.setCornerRadius(dp(20));
+        card.setBackground(surface);
+        card.setClipToOutline(true);
+
+        int ink = Color.parseColor("#263341");
+        int secondary = Color.parseColor("#526170");
+        LinearLayout heading = new LinearLayout(this);
+        heading.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        heading.setPadding(dp(20), dp(4), dp(8), dp(4));
+        TextView title = settingsText("Settings", 21, ink);
+        heading.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        ImageButton dismiss = new ImageButton(this);
+        dismiss.setImageResource(R.drawable.ic_rank_close);
+        dismiss.setColorFilter(secondary);
+        dismiss.setBackgroundResource(android.R.drawable.list_selector_background);
+        dismiss.setContentDescription("Close settings");
+        dismiss.setOnClickListener(v -> dialog.dismiss());
+        heading.addView(dismiss, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        card.addView(heading, new LinearLayout.LayoutParams(-1, -2));
+        settingsDivider(card);
+
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.setClipToPadding(false);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(4), 0, dp(4), dp(10));
+        scroll.addView(content);
+        card.addView(scroll, new LinearLayout.LayoutParams(-1, -2));
+
+        settingsRow(content, R.drawable.ic_levels, "Levels", settingsText("›", 25, secondary), () -> {
+            dialog.dismiss();
+            openLevelMenu();
+        });
+        settingsRow(content, R.drawable.ic_trophy, "Leaderboard", settingsText("›", 25, secondary), () -> {
+            dialog.dismiss();
+            startActivity(new Intent(this, LeaderboardActivity.class));
+        });
+        settingsDivider(content);
+
+        Switch haptics = settingsSwitch("Haptics", preferences.isHapticsEnabled());
+        haptics.setOnCheckedChangeListener((v, enabled) -> preferences.setHapticsEnabled(enabled));
+        settingsRow(content, R.drawable.ic_settings, "Haptics", haptics, () -> haptics.toggle());
+
+        Switch sound = settingsSwitch("Sound Effects", preferences.isSoundEnabled());
+        sound.setOnCheckedChangeListener((v, enabled) -> {
+            preferences.setSoundEnabled(enabled);
+            soundManager.setSoundEnabled(enabled);
+        });
+        settingsRow(content, R.drawable.ic_settings_audio, "Sound Effects", sound, () -> sound.toggle());
+
+        Switch timer = settingsSwitch("Timer", preferences.isTimerEnabled());
+        timer.setOnCheckedChangeListener((v, enabled) -> {
+            preferences.setTimerEnabled(enabled);
+            glSurfaceView.queueEvent(() -> {
+                levelManager.setTimerEnabled(enabled);
+                boolean showTimer = enabled && levelManager.getTimerSeconds() > 0;
+                int remaining = levelManager.getDisplayedTimerSeconds();
+                runOnUiThread(() -> {
+                    if (showTimer) {
+                        timerPanel.setVisibility(View.VISIBLE);
+                        updateTimerText(remaining);
+                    } else {
+                        timerPanel.setVisibility(View.GONE);
+                    }
+                });
+            });
+        });
+        settingsRow(content, R.drawable.ic_clock, "Timer", timer, () -> timer.toggle());
+        settingsDivider(content);
+
+        boolean themeCycle = preferences.isBoardThemeCycleEnabled();
+        BoardTheme savedTheme = preferences.getBoardTheme(preferences.getCurrentLevel());
+        TextView selectedTheme = settingsText((themeCycle ? "Random" : savedTheme.label) + " ▾", 13, secondary);
+        selectedTheme.setMaxWidth(dp(130));
+        selectedTheme.setSingleLine(true);
+        selectedTheme.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        settingsRow(content, R.drawable.ic_theme, "Background", selectedTheme, () -> {
+            BoardTheme[] themes = BoardTheme.values();
+            String[] labels = new String[themes.length + 1];
+            for (int i = 0; i < themes.length; i++) labels[i] = themes[i].label;
+            int randomIndex = themes.length;
+            labels[randomIndex] = "Random";
+            new AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert)
+                    .setTitle("Game background")
+                    .setSingleChoiceItems(labels, themeCycle ? randomIndex : savedTheme.ordinal(), (picker, index) -> {
+                        if (index == randomIndex) {
+                            preferences.enableBoardThemeCycle();
+                        } else {
+                            preferences.setBoardTheme(themes[index]);
+                        }
+                        glSurfaceView.queueEvent(() -> refreshBoardTheme(levelManager.getCurrentLevelNumber()));
+                        picker.dismiss();
+                        dialog.dismiss();
+                    })
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show();
+        });
+
+        dialog.setContentView(card);
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.setDimAmount(0.40f);
         }
+        dialog.show();
+        if (window != null) {
+            window.setLayout(Math.min(dp(410), getResources().getDisplayMetrics().widthPixels - dp(30)),
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+    }
+
+    private TextView settingsText(String label, int size, int color) {
+        TextView text = new TextView(this);
+        text.setText(label);
+        text.setTextSize(size);
+        text.setTextColor(color);
+        text.setTypeface(null, android.graphics.Typeface.BOLD);
+        text.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        return text;
+    }
+
+    private ImageView settingsIcon(int resource, int color) {
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(resource);
+        icon.setColorFilter(color);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return icon;
+    }
+
+    private Switch settingsSwitch(String label, boolean checked) {
+        Switch toggle = new Switch(this);
+        toggle.setContentDescription(label);
+        toggle.setChecked(checked);
+        toggle.setThumbTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
+        toggle.setTrackTintList(new android.content.res.ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_checked}, new int[0]},
+                new int[]{Color.parseColor("#465F78"), Color.parseColor("#ABB5BF")}));
+        toggle.setMinHeight(dp(48));
+        return toggle;
+    }
+
+    private void settingsRow(LinearLayout parent, int icon, String label, View trailing, Runnable click) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(16), 0, dp(16), 0);
+        row.setBackgroundResource(android.R.drawable.list_selector_background);
+        row.setFocusable(true);
+        row.setOnClickListener(v -> click.run());
+
+        LinearLayout.LayoutParams iconSize = new LinearLayout.LayoutParams(dp(20), dp(20));
+        iconSize.setMarginEnd(dp(13));
+        row.addView(settingsIcon(icon, Color.parseColor("#526170")), iconSize);
+        row.addView(settingsText(label, 15, Color.parseColor("#263341")),
+                new LinearLayout.LayoutParams(0, -2, 1));
+        row.addView(trailing, new LinearLayout.LayoutParams(-2, -2));
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, -2);
+        row.setMinimumHeight(dp(48));
+        parent.addView(row, size);
+    }
+
+    private void settingsDivider(LinearLayout parent) {
+        View line = new View(this);
+        line.setBackgroundColor(Color.parseColor("#E4E8EC"));
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, dp(1));
+        size.topMargin = dp(4);
+        size.bottomMargin = dp(5);
+        parent.addView(line, size);
+    }
+
+    private void showLevelCompleteDialog(int levelNumber, int nextLevelNumber,
+                                         int completedMoves, int elapsedSeconds,
+                                         boolean practice, boolean newlyCompleted,
+                                         boolean newBestTime) {
+        dismissResultDialog();
+        boolean lastLevel = !practice && levelNumber == LevelManager.FINAL_LEVEL;
+        int timeBudget = levelManager.timeBudgetSeconds(levelNumber);
+        int starsEarned = elapsedSeconds <= Math.round(timeBudget * 0.65f) ? 3
+                : (elapsedSeconds <= Math.round(timeBudget * 0.90f) ? 2 : 1);
+
+        String rewardText;
+        if (practice) {
+            rewardText = "Practice Complete";
+        } else if (lastLevel) {
+            rewardText = "All 1,000 Levels Mastered!";
+        } else if (newlyCompleted) {
+            rewardText = "Level " + nextLevelNumber + " Unlocked!";
+        } else if (newBestTime) {
+            rewardText = "New Best Time!";
+        } else if (starsEarned == 3) {
+            rewardText = "Perfect 3-Star Clear!";
+        } else {
+            rewardText = null;
+        }
+
+        String primaryLabel = practice ? "Continue" : (lastLevel ? "All Levels" : "Next Level");
+        LevelCompleteDialog dialog = new LevelCompleteDialog(
+                this,
+                levelNumber,
+                completedMoves,
+                elapsedSeconds,
+                starsEarned,
+                rewardText,
+                primaryLabel,
+                () -> {
+                    dismissResultDialog();
+                    if (practice) {
+                        glSurfaceView.queueEvent(() -> {
+                            int resumeLevel = preferences.getHighestUnlockedLevel();
+                            preferences.setCurrentLevel(resumeLevel);
+                            levelManager.loadLevel(resumeLevel);
+                        });
+                    } else if (lastLevel) {
+                        openLevelMenu();
+                    } else {
+                        glSurfaceView.queueEvent(levelManager::loadNextLevel);
+                    }
+                },
+                () -> {
+                    dismissResultDialog();
+                    openLevelMenu();
+                });
+        dialog.setOnDismissListener(d -> {
+            if (resultDialog == d) resultDialog = null;
+        });
+        resultDialog = dialog;
         dialog.show();
     }
 
-    private View createSettingsDialogView(Dialog dialog) {
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(64, 48, 64, 48);
-        layout.setBackgroundResource(R.drawable.bg_dialog);
-        layout.setGravity(android.view.Gravity.CENTER);
-
-        TextView title = new TextView(this);
-        title.setText("SETTINGS");
-        title.setTextSize(22.0f);
-        title.setTextColor(Color.parseColor("#1E293B"));
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
-        layout.addView(title);
-
-        // Sound Toggle
-        Button btnSound = new Button(this);
-        btnSound.setText(preferences.isSoundEnabled() ? "Sound: ON" : "Sound: OFF");
-        btnSound.setBackgroundResource(R.drawable.bg_coin_pill);
-        btnSound.setTextColor(Color.parseColor("#334155"));
-        btnSound.setPadding(32, 16, 32, 16);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, 32, 0, 16);
-        btnSound.setLayoutParams(lp);
-
-        btnSound.setOnClickListener(v -> {
-            boolean current = preferences.isSoundEnabled();
-            preferences.setSoundEnabled(!current);
-            soundManager.setSoundEnabled(!current);
-            btnSound.setText(!current ? "Sound: ON" : "Sound: OFF");
-        });
-        layout.addView(btnSound);
-
-        // Haptics Toggle
-        Button btnHaptics = new Button(this);
-        btnHaptics.setText(preferences.isHapticsEnabled() ? "Haptics: ON" : "Haptics: OFF");
-        btnHaptics.setBackgroundResource(R.drawable.bg_coin_pill);
-        btnHaptics.setTextColor(Color.parseColor("#334155"));
-        btnHaptics.setPadding(32, 16, 32, 16);
-        LinearLayout.LayoutParams lpH = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lpH.setMargins(0, 0, 0, dp(12));
-        btnHaptics.setLayoutParams(lpH);
-
-        btnHaptics.setOnClickListener(v -> {
-            boolean current = preferences.isHapticsEnabled();
-            preferences.setHapticsEnabled(!current);
-            btnHaptics.setText(!current ? "Haptics: ON" : "Haptics: OFF");
-        });
-        layout.addView(btnHaptics);
-
-        // Close Button
-        Button btnClose = new Button(this);
-        btnClose.setText("Close");
-        btnClose.setBackgroundResource(R.drawable.bg_action_btn);
-        btnClose.setTextColor(Color.WHITE);
-        btnClose.setTextSize(16.0f);
-        btnClose.setOnClickListener(v -> dialog.dismiss());
-        layout.addView(btnClose);
-
-        return layout;
-    }
-
-    private void updateThemeDescription(Button button) {
-        button.setContentDescription(preferences.isWoodenBoard()
-                ? "Theme, Wooden selected" : "Theme, Classic selected");
-    }
-
-    private void showBoardThemePicker(Button button) {
-        new AlertDialog.Builder(this)
-                .setTitle("Board Theme")
-                .setSingleChoiceItems(new String[]{"Classic", "Wooden"}, preferences.isWoodenBoard() ? 1 : 0,
-                        (choice, position) -> {
-                            boolean wooden = position == 1;
-                            preferences.setWoodenBoard(wooden);
-                            glSurfaceView.queueEvent(() -> gameRenderer.setWoodenBoard(wooden));
-                            updateThemeDescription(button);
-                            choice.dismiss();
-                        })
-                .setNegativeButton("Cancel", null)
-                .show();
-    }
-
-    private void showLevelCompleteDialog(int levelNumber, int earnedCoins) {
+    private Dialog createResultDialog() {
+        dismissResultDialog();
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setCancelable(false);
+        resultDialog = dialog;
+        return dialog;
+    }
 
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setGravity(android.view.Gravity.CENTER);
-        layout.setPadding(dp(24), dp(28), dp(24), dp(22));
-        GradientDrawable card = roundedPanel("#FFFFFF", "#EBE9FF", 24);
-        card.setStroke(dp(2), Color.parseColor("#C6BCF6"));
-        layout.setBackground(card);
-
-        TextView title = new TextView(this);
-        title.setText("Congratulations!");
-        title.setTextSize(25f);
-        title.setTextColor(Color.parseColor("#4C3299"));
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
-        title.setGravity(android.view.Gravity.CENTER);
-        layout.addView(title);
-
-        TextView completed = new TextView(this);
-        completed.setText("Level " + levelNumber + " complete");
-        completed.setTextSize(17f);
-        completed.setTextColor(Color.parseColor("#343955"));
-        completed.setPadding(0, dp(4), 0, 0);
-        layout.addView(completed);
-
-        TextView reward = new TextView(this);
-        reward.setText("+" + earnedCoins + " Coins");
-        reward.setTextSize(17f);
-        reward.setTextColor(Color.parseColor("#7B4300"));
-        reward.setTypeface(null, android.graphics.Typeface.BOLD);
-        reward.setGravity(android.view.Gravity.CENTER);
-        reward.setPadding(dp(15), dp(6), dp(15), dp(6));
-        reward.setBackground(roundedPanel("#FFF0AC", "#FFD986", 18));
-        LinearLayout.LayoutParams rewardParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rewardParams.setMargins(0, dp(16), 0, dp(18));
-        layout.addView(reward, rewardParams);
-
-        boolean lastLevel = levelNumber == LevelManager.FINAL_LEVEL;
-        Button next = new Button(this);
-        next.setText(lastLevel ? "Levels" : "Next Level");
-        next.setAllCaps(false);
-        next.setTextSize(17f);
-        next.setTextColor(Color.WHITE);
-        next.setBackgroundResource(R.drawable.bg_action_btn);
-        next.setOnClickListener(v -> {
-            dialog.dismiss();
-            if (lastLevel) openLevelMenu();
-            else glSurfaceView.queueEvent(levelManager::loadNextLevel);
-        });
-        layout.addView(next, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
-        dialog.setContentView(layout);
-
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+    private void dismissResultDialog() {
+        if (resultDialog != null) {
+            resultDialog.dismiss();
+            resultDialog = null;
         }
-        dialog.show();
-        if (dialog.getWindow() != null) {
-            int width = Math.min(dp(340), getResources().getDisplayMetrics().widthPixels - dp(32));
-            dialog.getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
+    }
+
+    private Button createTimeoutAction(String label, int icon, float textSize) {
+        Button action = new Button(this);
+        int accent = 0xFF541D9B;
+        action.setBackground(new RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x16541D9B), null,
+                new ColorDrawable(Color.WHITE)));
+        action.setStateListAnimator(null);
+        action.setText(label);
+        action.setTextAppearance(android.R.style.TextAppearance_Material_Button);
+        action.setAllCaps(false);
+        action.setTextSize(textSize);
+        action.setSingleLine(true);
+        action.setTextColor(accent);
+        action.setMinWidth(0);
+        action.setPadding(dp(4), 0, dp(4), 0);
+        action.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0);
+        action.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(accent));
+        action.setCompoundDrawablePadding(dp(5));
+        return action;
     }
 
     private void showLevelFailedDialog() {
-        Dialog dialog = new Dialog(this);
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        dialog.setCancelable(false);
+        Dialog dialog = createResultDialog();
+        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        int width = Math.min(dp(344), Math.min(screenWidth - dp(24),
+                Math.max(dp(252), Math.round(screenWidth * 0.79f))));
+        boolean compact = width < dp(280);
 
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(64, 48, 64, 48);
-        layout.setBackgroundResource(R.drawable.bg_dialog);
-        layout.setGravity(android.view.Gravity.CENTER);
+        FrameLayout card = new FrameLayout(this);
+        FrameLayout surface = new FrameLayout(this);
+        GradientDrawable fill = roundedPanel("#FCF9FF", "#F5EFFB", 32);
+        surface.setBackground(fill);
+        surface.setClipToOutline(true);
+        GradientDrawable outline = new GradientDrawable();
+        outline.setCornerRadius(dp(32));
+        outline.setColor(Color.TRANSPARENT);
+        outline.setStroke(dp(3), 0xFFE8D4FA);
+        surface.setForeground(outline);
+        FrameLayout.LayoutParams surfaceParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        surfaceParams.topMargin = dp(28);
+        card.addView(surface, surfaceParams);
 
-        TextView title = new TextView(this);
-        title.setText("TIME'S UP!");
-        title.setTextSize(22.0f);
-        title.setTextColor(Color.parseColor("#EF4444"));
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
-        layout.addView(title);
+        ImageView waves = new ImageView(this);
+        waves.setImageResource(R.drawable.bg_timeout_waves);
+        waves.setScaleType(ImageView.ScaleType.FIT_XY);
+        waves.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        surface.addView(waves, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(46), android.view.Gravity.BOTTOM));
 
-        Button btnRetry = new Button(this);
-        btnRetry.setText("RETRY LEVEL");
-        btnRetry.setBackgroundResource(R.drawable.bg_action_btn);
-        btnRetry.setTextColor(Color.WHITE);
-        btnRetry.setTextSize(18.0f);
-        btnRetry.setTypeface(null, android.graphics.Typeface.BOLD);
-        btnRetry.setOnClickListener(v -> {
-            dialog.dismiss();
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        content.setPadding(dp(16), dp(42), dp(16), dp(40));
+        surface.addView(content, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView title = settingsText("TIME’S UP!", compact ? 28 : 34, 0xFF491A60);
+        title.setGravity(android.view.Gravity.CENTER);
+        title.setShadowLayer(dp(1), 0, dp(2), 0x335B2578);
+        content.addView(title, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView message = settingsText("You can untangle it!", compact ? 14 : 16, 0xFF61616F);
+        message.setTypeface(null, android.graphics.Typeface.NORMAL);
+        message.setGravity(android.view.Gravity.CENTER);
+        LinearLayout.LayoutParams messageParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        messageParams.topMargin = dp(5);
+        content.addView(message, messageParams);
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        int actionTextSize = compact ? 13 : 15;
+        Button retry = createTimeoutAction("Try Again", R.drawable.ic_restart, actionTextSize);
+        Button home = createTimeoutAction("Home", R.drawable.ic_hud_home, actionTextSize);
+        actions.addView(retry, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        View divider = new View(this);
+        divider.setBackgroundColor(0xFFE0D2F3);
+        divider.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        actions.addView(divider, new LinearLayout.LayoutParams(dp(1), dp(24)));
+        actions.addView(home, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        LinearLayout.LayoutParams actionsParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        actionsParams.topMargin = dp(14);
+        content.addView(actions, actionsParams);
+
+        ImageView hourglass = new ImageView(this);
+        GradientDrawable medallion = roundedPanel("#9965EF", "#602AB7", 32);
+        medallion.setStroke(dp(2), 0xFFDABAF8);
+        hourglass.setBackground(medallion);
+        hourglass.setImageResource(R.drawable.ic_timeout_hourglass);
+        hourglass.setPadding(dp(11), dp(11), dp(11), dp(11));
+        hourglass.setElevation(dp(3));
+        hourglass.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        card.addView(hourglass, new FrameLayout.LayoutParams(
+                dp(56), dp(56), android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL));
+
+        retry.setOnClickListener(v -> {
+            if (!dialog.isShowing() || !retry.isEnabled()) return;
+            retry.setEnabled(false);
+            dismissResultDialog();
             glSurfaceView.queueEvent(levelManager::restartCurrentLevel);
         });
-        layout.addView(btnRetry);
-        dialog.setContentView(layout);
+        home.setOnClickListener(v -> {
+            if (!dialog.isShowing() || !home.isEnabled()) return;
+            home.setEnabled(false);
+            dismissResultDialog();
+            openLevelMenu();
+        });
 
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        dialog.setContentView(card);
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            android.view.WindowManager.LayoutParams params = window.getAttributes();
+            params.dimAmount = 0.64f;
+            window.setAttributes(params);
         }
         dialog.show();
+        if (window != null) window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+        card.setAlpha(0f);
+        card.setScaleX(0.92f);
+        card.setScaleY(0.92f);
+        card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(260)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
     }
 }

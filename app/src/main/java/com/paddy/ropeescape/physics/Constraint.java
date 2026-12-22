@@ -52,60 +52,25 @@ public class Constraint {
         float dist = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (dist < 1e-6f) return;
 
-        float delta = (dist - restLength) / dist;
-        float correctionAmount = delta * stiffness;
-
-        float corrX = dx * correctionAmount;
-        float corrY = dy * correctionAmount;
-        float corrZ = dz * correctionAmount;
-
-        if (!p1.pinned) {
-            float factor = w1 / wSum;
-            p1.pos.x += corrX * factor;
-            p1.pos.y += corrY * factor;
-            p1.pos.z += corrZ * factor;
-        }
-
-        if (!p2.pinned) {
-            float factor = w2 / wSum;
-            p2.pos.x -= corrX * factor;
-            p2.pos.y -= corrY * factor;
-            p2.pos.z -= corrZ * factor;
-        }
+        // A cord transmits tension readily. Pushing its ends together should let
+        // neighboring sections slide closer instead of buckling into little loops.
+        float response = dist > restLength * 1.10f ? 1f : dist > restLength ? stiffness : 0.24f;
+        float correction = (dist - restLength) * response / (dist * wSum);
+        float x = dx * correction, y = dy * correction, z = dz * correction;
+        if (w1 > 0f) p1.project(x * w1, y * w1, z * w1);
+        if (w2 > 0f) p2.project(-x * w2, -y * w2, -z * w2);
     }
 
     private void solveBending() {
-        if (p1 == null || p3 == null) return;
-        float w1 = p1.pinned ? 0f : p1.invMass;
-        float w3 = p3.pinned ? 0f : p3.invMass;
-        float wSum = w1 + w3;
-        if (wSum <= 1e-6f) return;
-
-        float dx = p3.pos.x - p1.pos.x;
-        float dy = p3.pos.y - p1.pos.y;
-        float dz = p3.pos.z - p1.pos.z;
-        float dist = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (dist < 1e-6f) return;
-
-        float delta = (dist - restLength) / dist;
-        float correctionAmount = delta * (stiffness * 0.5f);
-
-        float corrX = dx * correctionAmount;
-        float corrY = dy * correctionAmount;
-        float corrZ = dz * correctionAmount;
-
-        if (!p1.pinned) {
-            float factor = w1 / wSum;
-            p1.pos.x += corrX * factor;
-            p1.pos.y += corrY * factor;
-            p1.pos.z += corrZ * factor;
-        }
-
-        if (!p3.pinned) {
-            float factor = w3 / wSum;
-            p3.pos.x -= corrX * factor;
-            p3.pos.y -= corrY * factor;
-            p3.pos.z -= corrZ * factor;
-        }
+        if (p2.pinned) return;
+        // Distribute curvature over several links. A shallow arc only needs a
+        // little smoothing, while a sharp turn should relax much more quickly.
+        float dx = (p1.pos.x + p3.pos.x) * 0.5f - p2.pos.x;
+        float dy = (p1.pos.y + p3.pos.y) * 0.5f - p2.pos.y;
+        float dz = (p1.pos.z + p3.pos.z) * 0.5f - p2.pos.z;
+        float offsetSq = dx * dx + dy * dy + dz * dz;
+        float bend = Math.min(1f, offsetSq / Math.max(1e-10f, 0.012f * restLength * restLength));
+        float response = stiffness * (0.35f + 0.65f * bend);
+        p2.project(dx * response, dy * response, dz * response);
     }
 }
