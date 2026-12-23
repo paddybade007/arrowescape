@@ -202,16 +202,11 @@ public class PhysicsEngine {
                 if (!firstMoves && !movesWith(second, movingAnchorId)) continue;
                 List<Particle> b = second.particles;
                 CollisionBounds secondBounds = collisionBounds.get(j);
-                float pegReach = Math.max(Math.max(first.startPegRadius, first.endPegRadius)
-                        + contactClearance(second.ropeRadius), Math.max(second.startPegRadius, second.endPegRadius)
-                        + contactClearance(first.ropeRadius));
-                float clearance = contactClearance(first.ropeRadius + second.ropeRadius);
-                if (!firstBounds.getWholeRope().overlaps(secondBounds.getWholeRope(),
-                        Math.max(pegReach, clearance))) continue;
                 solvePeg(first, firstBounds, second.startAnchorId, second.getStartParticle().pos, second.startPegRadius);
                 solvePeg(first, firstBounds, second.endAnchorId, second.getEndParticle().pos, second.endPegRadius);
                 solvePeg(second, secondBounds, first.startAnchorId, first.getStartParticle().pos, first.startPegRadius);
                 solvePeg(second, secondBounds, first.endAnchorId, first.getEndParticle().pos, first.endPegRadius);
+                float clearance = contactClearance(first.ropeRadius + second.ropeRadius);
                 float firstFloor = first.floorZ();
                 float secondFloor = second.floorZ();
                 if (!firstBounds.getWholeRope().overlaps(secondBounds.getWholeRope(), clearance)) continue;

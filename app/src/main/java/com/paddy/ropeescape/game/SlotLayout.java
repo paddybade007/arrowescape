@@ -10,12 +10,8 @@ final class SlotLayout {
     private static final Shape[] CYCLE = Shape.values();
 
     static List<BoardSlot> create(int level, int rows, int columns, float spacing) {
-        return create(level, rows, columns, spacing, rows * columns);
-    }
-
-    static List<BoardSlot> create(int level, int rows, int columns, float spacing, int total) {
         Shape shape = CYCLE[Math.floorMod(level - 1, CYCLE.length)];
-        int[] counts = slotsPerRow(shape, rows, total);
+        int[] counts = slotsPerRow(shape, rows, columns);
         int widest = columns;
         for (int count : counts) widest = Math.max(widest, count);
 
@@ -45,11 +41,10 @@ final class SlotLayout {
         return slots;
     }
 
-    private static int[] slotsPerRow(Shape shape, int rows, int total) {
+    private static int[] slotsPerRow(Shape shape, int rows, int columns) {
         int[] counts = new int[rows];
         if (shape == Shape.SQUARE || shape == Shape.RECTANGLE) {
-            Arrays.fill(counts, total / rows);
-            for (int row = 0; row < total % rows; row++) counts[row]++;
+            Arrays.fill(counts, columns);
             return counts;
         }
 
@@ -70,7 +65,7 @@ final class SlotLayout {
         // Allocate whole rows by their relative widths, while retaining every campaign slot.
         boolean symmetric = shape == Shape.CIRCLE || shape == Shape.HEXAGON;
         int candidates = symmetric ? (rows + 1) / 2 : rows;
-        int remaining = total - rows;
+        int remaining = rows * (columns - 1);
         while (remaining > 0) {
             int next = symmetric && remaining == 1 ? rows / 2 : 0;
             if (remaining > 1 || !symmetric) {
@@ -83,7 +78,7 @@ final class SlotLayout {
             counts[next]++;
             remaining--;
             int mirror = rows - 1 - next;
-            if (symmetric && mirror != next && remaining > 0) {
+            if (symmetric && mirror != next) {
                 counts[mirror]++;
                 remaining--;
             }

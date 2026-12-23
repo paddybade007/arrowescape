@@ -6,12 +6,6 @@ Open the project in Android Studio with Android SDK 36. The checked-in Gradle wr
 
 The board opens at 70% of its fitted size, centered below the HUD. Spread or pinch two fingers to zoom and slide both fingers together to pan. Lifting both fingers ends the camera gesture. Use one finger to move a peg. Restarting a level restores the overview.
 
-The 1,000-level campaign starts with five ropes and two vacant sockets and ends with 50 ropes and 35 vacant sockets. Every tenth level is a Challenge. Every fiftieth is a Master. Each level has its own seed, and the six board shapes use the same slot coordinates during generation and play.
-
-The offline generator starts with separated cords and moves endpoints into empty sockets. A later cord can occupy an earlier cord’s return socket. The generator scores that dependency chain, intersections, available one-move escapes, board size and solution length. Disjoint crossing pairs give a lower bound on required moves in the straight-cord model. The timed physics replay also checks for folds and snags before accepting a layout.
-
-After an Android build, run `tools/campaign.ps1 generate` from PowerShell to regenerate the campaign and its retry seeds. Run `tools/campaign.ps1 verify` to reconstruct the shipped boards and replay their wins. Generation checkpoints are stored under `build/campaign`. These tools run on the development machine.
-
 ## Board themes
 
 Open **Settings → Background** to choose Sky Blue, Natural White, Mint Green, Soft Lavender, or Warm Cream. Natural White is the default. Select **Random** to cycle through all five themes by level number.

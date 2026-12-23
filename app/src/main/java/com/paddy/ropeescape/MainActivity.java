@@ -241,8 +241,7 @@ public class MainActivity extends Activity implements LevelManager.LevelListener
         runOnUiThread(() -> {
             completionHandled = false;
             dismissResultDialog();
-            SpannableString levelTitle = new SpannableString("Level " + levelNumber
-                    + (levelNumber % 50 == 0 ? " · Master" : levelNumber % 10 == 0 ? " · Challenge" : ""));
+            SpannableString levelTitle = new SpannableString("Level " + levelNumber);
             levelTitle.setSpan(new ForegroundColorSpan(0xFF493297), 0, 5,
                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             levelTitle.setSpan(new ForegroundColorSpan(0xFFAE2261), 6, levelTitle.length(),
@@ -571,7 +570,7 @@ public class MainActivity extends Activity implements LevelManager.LevelListener
                                          boolean newBestTime) {
         dismissResultDialog();
         boolean lastLevel = !practice && levelNumber == LevelManager.FINAL_LEVEL;
-        int timeBudget = levelManager.timeBudgetSeconds(levelNumber);
+        int timeBudget = 72 - (Math.max(1, levelNumber) - 1) * 24 / (LevelManager.FINAL_LEVEL - 1);
         int starsEarned = elapsedSeconds <= Math.round(timeBudget * 0.65f) ? 3
                 : (elapsedSeconds <= Math.round(timeBudget * 0.90f) ? 2 : 1);
 

@@ -112,17 +112,8 @@ public class LevelManager {
         return timerSeconds;
     }
 
-    public int timeBudgetSeconds(int level) {
-        int count = (layouts[level - 1].length - 3) / 2;
-        return 72 + 3 * Math.max(0, count - 5);
-    }
-
     public int getDisplayedTimerSeconds() {
         return firstMoveStarted ? timerSeconds : 0;
-    }
-
-    static float slotRadiusForGrid(int rows, int columns) {
-        return Math.min(0.38f, 3.2f / Math.max(rows, columns));
     }
 
     public void loadLevel(int levelNumber) {
@@ -141,20 +132,17 @@ public class LevelManager {
         setDraggedAnchor(null);
         setHighlightedSlot(null, false);
 
-        // A negative header stores the exact number of vacant slots. Each fixed start
-        // is encoded as ~slotIndex, which also works for ropes beyond bit 31.
+        // Record: rows, columns, fixed-start mask, then row-major endpoint pairs.
         int gridRows = layout[0];
         int gridCols = layout[1];
         int ropeCount = (layout.length - 3) / 2;
-        boolean progressive = layout[2] < 0;
-        int totalSlots = progressive ? 2 * ropeCount - layout[2] : gridRows * gridCols;
-        timerSeconds = timeBudgetSeconds(currentLevelNumber);
+        timerSeconds = 72 - (currentLevelNumber - 1) * 24 / (FINAL_LEVEL - 1);
         firstMoveStarted = false;
         timerAccumulator = 0f;
 
-        slotRadius = slotRadiusForGrid(gridRows, gridCols);
+        slotRadius = Math.min(0.38f, 3.2f / Math.max(gridRows, gridCols));
         float gridSpacing = slotRadius * 2.5f;
-        boardSlots.addAll(SlotLayout.create(currentLevelNumber, gridRows, gridCols, gridSpacing, totalSlots));
+        boardSlots.addAll(SlotLayout.create(currentLevelNumber, gridRows, gridCols, gridSpacing));
         boardHalfWidth = 0f;
         boardHalfDepth = 0f;
         for (BoardSlot slot : boardSlots) {
@@ -165,16 +153,13 @@ public class LevelManager {
 
         for (int i = 0; i < ropeCount; i++) {
             int color = COLORS[(i + currentLevelNumber) % COLORS.length];
-            int startIndex = layout[3 + i * 2];
-            boolean fixed = progressive ? startIndex < 0 : (layout[2] & (1 << i)) != 0;
-            Anchor start = addAnchor(startIndex < 0 ? ~startIndex : startIndex, fixed, color);
+            Anchor start = addAnchor(layout[3 + i * 2], (layout[2] & (1 << i)) != 0, color);
             Anchor end = addAnchor(layout[4 + i * 2], false, color);
             String id = "r" + i;
-            float layer = Math.min(0.035f, slotRadius * 1.3f / ropeCount) * (ropeCount - i);
+            float layer = 0.035f * (ropeCount - i);
             // Bound mesh and solver costs for short spans while retaining detail on long cords.
             float span = start.worldPos.distance(end.worldPos) / gridSpacing;
-            int particles = progressive ? Math.max(8, Math.min(24, 1 + (int) Math.ceil(span * 2.5f)))
-                    : Math.max(24, Math.min(36, 1 + (int) Math.ceil(span * 5)));
+            int particles = Math.max(24, Math.min(36, 1 + (int) Math.ceil(span * 5)));
             RopePhysics physics = new RopePhysics(id, start.id, end.id, color,
                     start.worldPos, end.worldPos, particles, layer);
             physics.ropeRadius = slotRadius * CORD_RADIUS_RATIO;

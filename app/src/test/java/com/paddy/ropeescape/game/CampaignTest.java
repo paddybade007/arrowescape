@@ -5,7 +5,6 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import com.google.gson.Gson;
-import com.paddy.ropeescape.physics.Vector3;
 
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -38,7 +37,7 @@ public class CampaignTest {
             assertEquals(menu[i], game.getCurrentLevelNumber());
             assertEquals(0, game.getMoveCount());
             assertTrue(game.isLevelActive());
-            assertEquals((levels[i].length - 3) / 2, game.getRopes().size());
+            assertEquals(5 + i / 125, game.getRopes().size());
             assertEquals(game.getRopes().size() * 2, game.getAnchors().size());
             for (Anchor anchor : game.getAnchors()) {
                 assertSame(anchor, anchor.currentSlot.currentAnchor);
@@ -50,57 +49,13 @@ public class CampaignTest {
     }
 
     @Test
-    public void everyRopeStartsCrossedOnItsShapedBoard() {
-        LevelManager game = new LevelManager(levels);
-        for (int level = 1; level <= levels.length; level++) {
-            game.loadLevel(level);
-            float spacing = game.getSlotRadius() * 2.5f;
-            float epsilon = 1e-4f * spacing * spacing;
-            for (Rope rope : game.getRopes()) {
-                Vector3 a = rope.startAnchor.currentSlot.worldPos;
-                Vector3 b = rope.endAnchor.currentSlot.worldPos;
-                boolean crossed = false;
-                for (Rope other : game.getRopes()) {
-                    if (rope == other) continue;
-                    Vector3 c = other.startAnchor.currentSlot.worldPos;
-                    Vector3 d = other.endAnchor.currentSlot.worldPos;
-                    if (oppositeSides(side(a, b, c), side(a, b, d), epsilon)
-                            && oppositeSides(side(c, d, a), side(c, d, b), epsilon)) {
-                        crossed = true;
-                        break;
-                    }
-                }
-                assertTrue("Level " + level + ": " + rope.id + " starts clear", crossed);
-            }
-        }
-    }
-
-    @Test
-    public void levelElevenStartsTangledAfterPhysicsSettles() {
-        LevelManager game = new LevelManager(levels);
-        game.loadLevel(11);
-        advanceOneSecond(game);
-
-        assertEquals(0, game.getMoveCount());
-        assertEquals(game.getRopes().size(), new UntangleDetector().findTangledRopes(game.getRopes()).size());
-    }
-
-    private static boolean oppositeSides(float first, float second, float epsilon) {
-        return (first > epsilon && second < -epsilon) || (second > epsilon && first < -epsilon);
-    }
-
-    private static float side(Vector3 a, Vector3 b, Vector3 point) {
-        return (b.x - a.x) * (point.y - a.y) - (b.y - a.y) * (point.x - a.x);
-    }
-
-    @Test
     public void slotShapesRepeatAndPreserveCampaignSlots() {
         LevelManager game = new LevelManager(levels);
         for (int level = 1; level <= levels.length; level++) {
             game.loadLevel(level);
             int[] layout = levels[level - 1];
             var slots = game.getBoardSlots();
-            assertEquals(layout.length - 3 - layout[2], slots.size());
+            assertEquals(layout[0] * layout[1], slots.size());
             float minSpacing = game.getSlotRadius() * 2.49f;
             for (int i = 0; i < slots.size(); i++) {
                 BoardSlot slot = slots.get(i);
@@ -112,9 +67,7 @@ public class CampaignTest {
                 }
             }
             for (int i = 0; i < game.getRopes().size(); i++) {
-                int start = layout[3 + 2 * i];
-                assertSame(slots.get(start < 0 ? ~start : start), game.getRopes().get(i).startAnchor.currentSlot);
-                assertEquals(start < 0, game.getRopes().get(i).startAnchor.isFixed());
+                assertSame(slots.get(layout[3 + 2 * i]), game.getRopes().get(i).startAnchor.currentSlot);
                 assertSame(slots.get(layout[4 + 2 * i]), game.getRopes().get(i).endAnchor.currentSlot);
             }
         }
@@ -140,21 +93,33 @@ public class CampaignTest {
     }
 
     @Test
-    public void campaignFollowsPublishedCountsWithoutSuddenJumps() {
-        int[] milestones = {1, 10, 50, 100, 250, 500, 750, 1000};
-        int[] ropes = {5, 7, 12, 16, 22, 30, 40, 50};
-        int[] holes = {2, 4, 7, 10, 15, 20, 25, 35};
-        for (int i = 0; i < milestones.length; i++) {
-            int[] board = levels[milestones[i] - 1];
-            assertEquals(ropes[i], (board.length - 3) / 2);
-            assertEquals(holes[i], -board[2]);
+    public void emptySlotsFixedPegsAndCrossingsGrowAtTierBoundaries() {
+        int holes = 0, pegs = 0, crossings = 0;
+        for (int i = 0; i < levels.length; i++) {
+            int[] row = levels[i];
+            int empty = row[0] * row[1] - (row.length - 3);
+            int fixed = Integer.bitCount(row[2]);
+            int edges = 0;
+            for (int j = 3; j < row.length; j += 2) {
+                for (int k = 3; k < j; k += 2) {
+                    int a = row[j], b = row[j + 1], c = row[k], d = row[k + 1];
+                    if (oppositeSides(row[1], a, b, c, d) && oppositeSides(row[1], c, d, a, b)) edges++;
+                }
+            }
+            int growth = i % 125 == 0 ? 1 : 0;
+            assertTrue("Level " + (i + 1), empty >= holes + growth
+                    && fixed >= pegs + growth && edges >= crossings + growth);
+            holes = empty;
+            pegs = fixed;
+            crossings = edges;
         }
-        for (int i = 1; i < levels.length; i++) {
-            int growth = levels[i].length - levels[i - 1].length;
-            assertTrue(growth == 0 || growth == 2);
-            int addedSlots = levels[i - 1][2] - levels[i][2];
-            assertTrue(addedSlots == 0 || addedSlots == 1);
-        }
+    }
+
+    private static boolean oppositeSides(int width, int a, int b, int c, int d) {
+        int dx = b % width - a % width, dy = b / width - a / width;
+        int first = dx * (c / width - a / width) - dy * (c % width - a % width);
+        int second = dx * (d / width - a / width) - dy * (d % width - a % width);
+        return first * second < 0;
     }
 
     @Test
