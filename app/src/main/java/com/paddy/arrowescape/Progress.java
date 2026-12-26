@@ -35,7 +35,8 @@ final class Progress {
         FIRST("First Escape", "Complete level 1", 1, 20),
         MASTER("Puzzle Master", "Complete 50 Classic levels", 50, 100),
         LEGEND("Arrow Legend", "Complete 200 Classic levels", 200, 400),
-        CAMPAIGN("Campaign Champion", "Complete all 200 Classic levels", Puzzle.CLASSIC_LEVEL_COUNT, 650),
+        CAMPAIGN("Campaign Champion", "Complete all " + Puzzle.CLASSIC_LEVEL_COUNT + " Classic levels",
+                Puzzle.CLASSIC_LEVEL_COUNT, 650),
         PERFECT("Perfect Player", "Complete 10 Classic levels perfectly", 10, 100),
         SPEED("Speed Master", "Complete a puzzle in 10 seconds", 1, 75),
         DAILY("Daily Champion", "Complete 7 daily challenges", 7, 150),
@@ -96,6 +97,14 @@ final class Progress {
         values.put("unlocked", Math.max(1, Math.max(previousUnlocked, get("unlocked"))));
     }
 
+    void restoreUnlocked(int next) {
+        int restored = Math.min(Puzzle.CLASSIC_LEVEL_COUNT, next);
+        if (restored > unlocked()) {
+            values.put("unlocked", restored);
+            persist();
+        }
+    }
+
     int unlocked() { return Math.max(1, Math.min(Puzzle.CLASSIC_LEVEL_COUNT, get("unlocked"))); }
     int coins() { return get("coins"); }
     int stars(int level) { return Math.min(3, get("stars." + level)); }
@@ -115,23 +124,15 @@ final class Progress {
     }
 
     boolean themeOwned(int theme, int tier) {
-        if (theme <= tier || get("owned.theme." + theme) > 0 || get("customization.grandfathered") > 0) return true;
-        for (int i = 0; i < LEGACY_THEME_MAP.length; i++) {
-            if (LEGACY_THEME_MAP[i] == theme && get("theme." + i) > 0) return true;
-        }
-        return false;
+        return true;
     }
 
     int clearsForSkin(ArrowColorMode mode) {
-        for (int i = 0; i < SKIN_REWARDS.length; i++) if (SKIN_REWARDS[i] == mode) return 2 * (i + 1);
         return 0;
     }
 
     boolean skinOwned(ArrowColorMode mode, int tier) {
-        return clearsForSkin(mode) <= tier * 2 || get("owned.skin." + mode.name()) > 0
-                || get("customization.grandfathered") > 0
-                || mode == ArrowColorMode.NEON && get("skin.1") > 0
-                || mode == ArrowColorMode.MONOCHROME && get("skin.2") > 0;
+        return true;
     }
 
     void migrateCustomization(boolean hadFreeCatalog, int theme, ArrowColorMode mode) {

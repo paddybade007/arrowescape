@@ -44,7 +44,7 @@ final class DailyChallengePanel {
     private final boolean showStreak;
 
     DailyChallengePanel(MainActivity app, Progress progress, int day, Runnable close,
-                        Runnable play, Runnable missions, Runnable history, Runnable menu) {
+                        Runnable play, Runnable history, Runnable menu) {
         this.app = app;
         showStreak = progress.streakEnabled();
         android.content.res.Configuration config = app.getResources().getConfiguration();
@@ -101,11 +101,6 @@ final class DailyChallengePanel {
                     + (done ? ", completed" : ", incomplete"));
         }
 
-        Button mission = button("Daily Missions  ›", 12.5f, WHITE, 0xff5343af, 0xff311268, GOLD, 10, missions);
-        mission.setContentDescription("Daily Missions");
-        icon(mission, R.drawable.ic_home_missions, 0xffff7f76, 22, 9);
-        add(mission, 20, 359, 149, 46);
-
         String historyTitle = "Challenge History  ›";
         SpannableString historyText = new SpannableString(historyTitle + "\n" + progress.completedDays() + " completed");
         historyText.setSpan(new RelativeSizeSpan(.83f), historyTitle.length() + 1, historyText.length(),
@@ -113,7 +108,7 @@ final class DailyChallengePanel {
         Button archive = button(historyText, 11.5f, WHITE, 0xff5343af, 0xff311268, GOLD, 10, history);
         archive.setSingleLine(false);
         icon(archive, R.drawable.ic_home_levels, GOLD, 19, 8);
-        add(archive, 175, 359, 149, 46);
+        add(archive, 72, 359, 200, 46);
 
         Button home = button("Game Menu", 15, WHITE, 0xff7049e1, 0xff210976, GOLD, 18, menu);
         icon(home, R.drawable.ic_home_home, WHITE, 21, 31);

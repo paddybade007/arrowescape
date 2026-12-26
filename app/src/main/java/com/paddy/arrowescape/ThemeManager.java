@@ -5,7 +5,7 @@ import android.graphics.drawable.GradientDrawable;
 
 final class ThemeManager {
     private static final int[] LEGACY_THEMES = {0, 4, 6, 1, 8};
-    static final Selection DEFAULT = new Selection(0, ArrowColorMode.COLORFUL, 0xff357cf5, 0, true);
+    static final Selection DEFAULT = new Selection(GameStyle.NEON_THEME, ArrowColorMode.COLORFUL, 0xff357cf5, 0, true);
 
     record Selection(int theme, ArrowColorMode mode, int customColor, int boardStyle, boolean effects) {
         GameStyle style() { return GameStyle.ALL[theme]; }
@@ -18,7 +18,8 @@ final class ThemeManager {
     ThemeManager(SharedPreferences prefs) {
         this.prefs = prefs;
         int legacy = index(prefs.getInt("screenTheme", 0), LEGACY_THEMES.length);
-        int theme = index(prefs.getInt("themeSelection", LEGACY_THEMES[legacy]), GameStyle.ALL.length);
+        int fallback = prefs.contains("screenTheme") ? LEGACY_THEMES[legacy] : DEFAULT.theme();
+        int theme = index(prefs.getInt("themeSelection", fallback), GameStyle.ALL.length);
         ArrowColorMode mode;
         try {
             mode = ArrowColorMode.valueOf(prefs.getString("arrowColorMode", (prefs.contains("skin") || prefs.contains("screenTheme") || prefs.contains("themeSelection")

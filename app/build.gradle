@@ -1,15 +1,29 @@
 plugins { alias libs.plugins.android.application }
 android {
+ enableKotlin = false
  namespace 'com.paddy.arrowescape'
  compileSdk 37
  defaultConfig {
      applicationId 'com.paddy.arrowescape';
      minSdk 24; targetSdk 36;
-     versionCode 4;
-     versionName '1.4';
+     versionCode 10;
+     versionName '10.0';
  }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+ def storeCapture = providers.gradleProperty('playStoreCapture').isPresent()
+ if (storeCapture) {
+    sourceSets.debug.manifest.srcFile 'src/storeCapture/AndroidManifest.xml'
+    sourceSets.debug.java.srcDir 'src/storeCapture/java'
+ }
  buildTypes {
+    debug {
+        if (storeCapture) applicationIdSuffix '.storecapture'
+        minifyEnabled true
+        shrinkResources true
+        optimization {
+            enable = true
+        }
+    }
     release {
         minifyEnabled true
         shrinkResources true
@@ -18,6 +32,15 @@ android {
         }
     }
  }
+}
+
+dependencies {
+    implementation libs.work.runtime
+    implementation libs.recyclerview
+    implementation libs.retrofit
+    implementation libs.okhttp
+    testImplementation libs.junit
+    testImplementation libs.json.jvm
 }
 
 def compileCampaignGenerator = tasks.register("compileCampaignGenerator", JavaCompile) {
@@ -53,3 +76,18 @@ def generateCampaign = tasks.register("generateCampaign", GenerateCampaignTask) 
 
 android.sourceSets.main.assets.srcDir(campaignAssets.get().asFile)
 tasks.named("preBuild").configure { dependsOn(generateCampaign) }
+
+// Regenerates the committed original WAVs without adding work to a normal app build.
+def compileAudioAssetGenerator = tasks.register("compileAudioAssetGenerator", JavaCompile) {
+    source = files("src/audio/java/com/paddy/arrowescape/AudioAssetGenerator.java")
+    classpath = files()
+    destinationDirectory.set(layout.buildDirectory.dir("audioAssetGenerator/classes"))
+    options.release.set(17)
+}
+
+tasks.register("generateGameAudio", JavaExec) {
+    dependsOn(compileAudioAssetGenerator)
+    classpath = files(compileAudioAssetGenerator.flatMap { it.destinationDirectory })
+    mainClass.set("com.paddy.arrowescape.AudioAssetGenerator")
+    args(layout.projectDirectory.dir("src/main/res/raw").asFile.absolutePath)
+}

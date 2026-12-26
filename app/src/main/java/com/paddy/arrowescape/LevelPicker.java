@@ -30,6 +30,7 @@ final class LevelPicker {
     private static final int WIDTH = 344;
     private static final int HEIGHT = 420;
     private static final int COLUMNS = 5;
+    private static final int LOCKED_LEVEL_TAPS = 5;
     private static final int PAGE_SIZE = COLUMNS * COLUMNS;
     private static final int LEVEL_COUNT = Puzzle.CLASSIC_LEVEL_COUNT;
     private static final int PAGE_COUNT = (LEVEL_COUNT + PAGE_SIZE - 1) / PAGE_SIZE;
@@ -48,6 +49,7 @@ final class LevelPicker {
     private final Button previous, next;
     private final PageDots dots;
     private int page;
+    private int tappedLockedLevel, lockedLevelTaps;
     private boolean sliding;
 
     LevelPicker(MainActivity app, Progress progress, int selectedLevel, Runnable close) {
@@ -118,13 +120,9 @@ final class LevelPicker {
     private void turnPage(int requestedPage) {
         if (sliding || requestedPage == page || requestedPage < 0 || requestedPage >= PAGE_COUNT) return;
         int direction = Integer.compare(requestedPage, page);
+        lockedLevelTaps = 0;
         page = requestedPage;
         updatePageControls();
-        if (app.reducedMotion) {
-            visibleGrid.bind(page);
-            return;
-        }
-
         sliding = true;
         GridPage outgoing = visibleGrid;
         GridPage incoming = spareGrid;
@@ -304,7 +302,16 @@ final class LevelPicker {
             setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
             setElevation(px(2));
             setOnClickListener(view -> {
-                if (!sliding && level <= progress.unlocked()) app.start(level);
+                if (sliding) return;
+                if (locked) {
+                    if (tappedLockedLevel != level) {
+                        tappedLockedLevel = level;
+                        lockedLevelTaps = 0;
+                    }
+                    if (++lockedLevelTaps < LOCKED_LEVEL_TAPS) return;
+                }
+                lockedLevelTaps = 0;
+                app.start(level);
             });
         }
 
@@ -319,7 +326,7 @@ final class LevelPicker {
                     : selected ? chrome(0xffc749f9, 0xff8512c5, 0xfffff189, 0xffe5a517, 12)
                     : chrome(0xfffff7e9, 0xffffd178, 0xfffff0cd, 0xffbd731c, 12));
             setPadding(0, px(5), 0, 0);
-            setEnabled(!locked);
+            setEnabled(true);
             setSelected(selected);
             setContentDescription("Level " + level + (locked ? ", locked"
                     : ", " + stars + " of 3 stars" + (selected ? ", current" : "")));

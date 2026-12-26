@@ -1,26 +1,27 @@
 package com.paddy.arrowescape;
 import android.app.*;import android.os.*;import android.content.*;import android.graphics.*;import android.view.*;import android.widget.*;import android.media.*;import java.util.*;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+
 public class MainActivity extends Activity {
  android.content.SharedPreferences prefs; int level,unlocked,lives=3; boolean sound; Puzzle puzzle; Board board; LinearLayout root; boolean busy;
  private boolean playing;
  private final ArrayList<Integer> undoHistory = new ArrayList<>();
- private final ArrayList<Button> gameButtons = new ArrayList<>();
  private final Map<ImageButton, Integer> gameIcons = new LinkedHashMap<>();
- private ImageButton homeButton, restartButton;
- private TextView levelTitle, shapeTitle, remainingText, instructions;
+ private TextView levelTitle, shapeTitle, remainingText;
+ private PortraitGameHud portraitHud;
  private HeartsView heartsView;
- private SoundPool escapeSounds;
- private int whooshSample;
- private int whooshStream;
- private boolean whooshReady;
- private int impactSample, clickSample, coinSample, winSample, achievementSample, overSample;
- private final android.util.SparseBooleanArray loadedSounds = new android.util.SparseBooleanArray();
- private boolean impactReady;
+ private GameSounds effects;
+ private AmbientMusic music;
  boolean haptics;
  boolean doubleTapZoom;
  private Progress progress;
  private Progress.Mode mode = Progress.Mode.CLASSIC;
  private int challengeDay, mistakes, hints, moves;
+ private static final int[] LEVEL_TITLE_COLORS = {
+        0xfff25aa8, 0xffa572f8, 0xff4fa5ff, 0xff27b9a9, 0xff72c75a
+ };
  private static final long ESCAPE_COMBO_WINDOW_MS = 1200L;
  private static final String[] ESCAPE_PRAISE = {"GOOD!", "EXCELLENT!", "AWESOME!", "PERFECT!", "NICE ESCAPE!"};
  private int escapeStreak;
@@ -31,14 +32,14 @@ public class MainActivity extends Activity {
  private RecoveryDialog recoveryDialog;
  private LevelClearedDialog levelClearedDialog;
  private ProgressBar completionBar;
+ private android.graphics.drawable.Drawable standardMeter;
+ private View neonHorizon;
  private TextView clockText, walletText;
  boolean reducedMotion, reducedEffects, highContrast;
  private ThemeManager themes;
  private LinearLayout gameHeader;
  private SystemBarColors systemBars;
- private Button themeButton;
  private PremiumHome home;
- private final AmbientMusic music = new AmbientMusic();
  private boolean inForeground;
  private final Handler gameHandler = new Handler(Looper.getMainLooper());
  private static final String LOG_TAG = "ArrowPuzzle";
@@ -69,16 +70,31 @@ public class MainActivity extends Activity {
     }
  };
 
+ private final android.content.SharedPreferences.OnSharedPreferenceChangeListener restoredProgress =
+        (preferences, key) -> {
+            if (PlayerPreferences.RESTORED_THROUGH.equals(key)) applyRestoredProgress();
+        };
+
+ private void applyRestoredProgress() {
+    int previous = progress.unlocked();
+    progress.restoreUnlocked(PlayerPreferences.campaignUnlock(prefs));
+    unlocked = progress.unlocked();
+    if (unlocked > previous && playing && !busy && moves == 0 && hints == 0
+            && mode == Progress.Mode.CLASSIC && level == previous && !home.isShowing()) {
+        start(unlocked);
+    }
+ }
+
  @Override
  public void onCreate(Bundle state) {
     super.onCreate(state);
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
-                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::finish);
     }
     android.util.Log.i(LOG_TAG, "step=activity_create restored=" + (state != null));
     prefs = getSharedPreferences("progress", 0);
-    progress = new Progress(prefs.getString("campaign", ""), prefs.getInt("unlocked", 1),
+    progress = new Progress(prefs.getString("campaign", ""), PlayerPreferences.campaignUnlock(prefs),
             snapshot -> prefs.edit().putString("campaign", snapshot).apply());
     unlocked = progress.unlocked();
     home = new PremiumHome(this, progress);
@@ -95,7 +111,11 @@ public class MainActivity extends Activity {
     android.util.Log.i(LOG_TAG, "step=settings_loaded sound=" + sound + " haptics=" + haptics
             + " theme=" + style().name + " reducedMotion=" + reducedMotion
             + " reducedEffects=" + reducedEffects);
-    preloadWhoosh();
+    setVolumeControlStream(AudioManager.STREAM_MUSIC);
+    effects = new GameSounds(this);
+    effects.configure(sound, effectsVolume());
+    music = new AmbientMusic(this);
+    refreshMusic();
     getWindow().getDecorView().setSystemUiVisibility(5894);
     applySystemBarTheme();
     int orientation = prefs.getInt("orientation",
@@ -108,55 +128,9 @@ public class MainActivity extends Activity {
     } else {
         start(progress.unlocked());
     }
- }
-
- private void preloadWhoosh() {
-    AudioAttributes attributes = new AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_GAME)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build();
-    escapeSounds = new SoundPool.Builder()
-            .setAudioAttributes(attributes)
-            .setMaxStreams(1)
-            .build();
-    escapeSounds.setOnLoadCompleteListener((pool, sample, status) -> {
-        if (pool != escapeSounds) return;
-        if (sample == whooshSample) whooshReady = status == 0;
-        if (sample == impactSample) impactReady = status == 0;
-        loadedSounds.put(sample, status == 0);
-        android.util.Log.d(LOG_TAG, "step=audio_preload_complete sample=" + sample
-                + " status=" + status + " ready=" + (status == 0));
-    });
-    android.util.Log.d(LOG_TAG, "step=audio_preload_start samples=7");
-    whooshSample = escapeSounds.load(this, R.raw.arrow_escape_soft_swish, 1);
-    impactSample = escapeSounds.load(this, R.raw.arrow_wrong_move, 1);
-    clickSample = escapeSounds.load(this, R.raw.ui_click, 1);
-    coinSample = escapeSounds.load(this, R.raw.ui_coin, 1);
-    winSample = escapeSounds.load(this, R.raw.ui_win, 1);
-    achievementSample = escapeSounds.load(this, R.raw.ui_achievement, 1);
-    overSample = escapeSounds.load(this, R.raw.ui_over, 1);
- }
-
- void playUiSound(int sample, float volume) {
-    if (sound && escapeSounds != null && loadedSounds.get(sample)) {
-        whooshStream = escapeSounds.play(sample, volume, volume, 0, 0, 1f);
-        android.util.Log.d(LOG_TAG, "step=ui_sound_play sample=" + sample + " volume=" + volume
-                + " stream=" + whooshStream);
-    } else {
-        android.util.Log.d(LOG_TAG, "step=ui_sound_skipped sample=" + sample + " soundOn=" + sound
-                + " loaded=" + loadedSounds.get(sample));
-    }
- }
-
- private void playWhoosh() {
-    if (!sound || !whooshReady) {
-        android.util.Log.d(LOG_TAG, "step=escape_sound_skipped soundOn=" + sound
-                + " sampleReady=" + whooshReady);
-        return;
-    }
-    float rate = .95f + .10f * java.util.concurrent.ThreadLocalRandom.current().nextFloat();
-    whooshStream = escapeSounds.play(whooshSample, .35f, .35f, 1, 0, rate);
-    android.util.Log.d(LOG_TAG, "step=escape_sound_play pitch=" + rate + " volume=0.35 stream=" + whooshStream);
+    prefs.registerOnSharedPreferenceChangeListener(restoredProgress);
+    applyRestoredProgress();
+    LeaderboardRepository.get(this).start();
  }
 
  @SuppressWarnings("deprecation")
@@ -164,9 +138,7 @@ public class MainActivity extends Activity {
     android.util.Log.i(LOG_TAG, "step=collision_feedback soundOn=" + sound + " hapticsOn=" + haptics
             + " windowFocused=" + hasWindowFocus());
     if (!hasWindowFocus()) return;
-    if (sound && impactReady) {
-        whooshStream = escapeSounds.play(impactSample, .33f, .33f, 1, 0, 1f);
-    }
+    effects.play(R.raw.arrow_wrong_move, .50f);
     if (!haptics) return;
     Vibrator vibrator;
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -181,13 +153,6 @@ public class MainActivity extends Activity {
         vibrator.vibrate(VibrationEffect.createOneShot(40, amplitude));
     } else {
         vibrator.vibrate(40);
-    }
- }
-
- private void stopWhoosh() {
-    if (escapeSounds != null && whooshStream != 0) {
-        escapeSounds.stop(whooshStream);
-        whooshStream = 0;
     }
  }
 
@@ -283,11 +248,11 @@ public class MainActivity extends Activity {
  }
  ThemeManager.Selection themeSelection() { return themes.current(); }
  GameStyle style() { return themeSelection().style(); }
+ private boolean neonGameplay() { return themeSelection().theme() == GameStyle.NEON_THEME; }
  int customizationTier() { return progress.rewardTier(); }
  boolean themeOwned(int theme, int tier) { return progress.themeOwned(theme, tier); }
  boolean skinOwned(ArrowColorMode mode, int tier) { return progress.skinOwned(mode, tier); }
  int clearsForSkin(ArrowColorMode mode) { return progress.clearsForSkin(mode); }
- int fg() { return style().ink(); }
 
  void insetPadding(View view, int horizontal, int vertical) {
     int x = dp(horizontal);
@@ -345,12 +310,12 @@ public class MainActivity extends Activity {
  void base() {
     root = new LinearLayout(this);
     root.setOrientation(LinearLayout.VERTICAL);
-    insetPadding(root, 8, 6);
+    insetPadding(root, 8, 4);
     root.setBackground(ThemeManager.backdrop(style()));
     setContentView(root);
  }
  int dp(int x){return (int)(x*getResources().getDisplayMetrics().density+.5f);}
- Button button(String s,Runnable r){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setOnClickListener(v->{ logStep("ui_button_tap", "button=" + s); playUiSound(clickSample, .17f); r.run(); });return b;}
+ Button button(String s,Runnable r){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setSoundEffectsEnabled(false);b.setOnClickListener(v->{ logStep("ui_button_tap", "button=" + s); effects.play(R.raw.ui_click, .40f); r.run(); });return b;}
  private void menu() { openGamePopup(home::show); }
 
  int currentClassicLevel() { return mode == Progress.Mode.CLASSIC ? level : 0; }
@@ -459,14 +424,52 @@ public class MainActivity extends Activity {
     decor.setSystemUiVisibility(style().light ? flags | appearance : flags);
  }
 
- void coinFeedback() { playUiSound(coinSample, .25f); }
+ void coinFeedback() { effects.play(R.raw.ui_coin, .35f); }
+
+ void setSoundEffects(boolean enabled) {
+    sound = enabled;
+    prefs.edit().putBoolean("sound", enabled).apply();
+    effects.configure(enabled, effectsVolume());
+ }
+
+ int effectsVolume() { return audioVolume("effectsVolume", 75); }
+
+ void setEffectsVolume(int volume) {
+    prefs.edit().putInt("effectsVolume", volume).apply();
+    effects.configure(sound, volume);
+ }
+
+ void previewEffects() { effects.play(R.raw.ui_click, .40f); }
 
  boolean musicEnabled() { return prefs.getBoolean("music", false); }
 
  void setMusic(boolean enabled) {
     prefs.edit().putBoolean("music", enabled).apply();
-    music.setActive(enabled && inForeground);
+    refreshMusic();
+    if (portraitHud != null) portraitHud.setMusicEnabled(enabled);
  }
+
+ int musicVolume() { return audioVolume("musicVolume", 40); }
+
+ void setMusicVolume(int volume) {
+    prefs.edit().putInt("musicVolume", volume).apply();
+    refreshMusic();
+ }
+
+ AmbientMusic.Track musicTrack() {
+    return AmbientMusic.Track.fromPreference(prefs.getString("musicTrack", null));
+ }
+
+ void setMusicTrack(AmbientMusic.Track track) {
+    prefs.edit().putString("musicTrack", track.name()).apply();
+    refreshMusic();
+ }
+
+ private int audioVolume(String key, int fallback) {
+    return Math.max(0, Math.min(100, prefs.getInt(key, fallback)));
+ }
+
+ private void refreshMusic() { music.configure(musicTrack(), musicEnabled(), musicVolume()); }
 
  void launchArchive(int day) {
     if (!progress.dailyDone(day)) return;
@@ -530,26 +533,19 @@ public class MainActivity extends Activity {
     undoHistory.clear();
     base();
     boolean landscape = isLandscape();
-    if (landscape) root.setOrientation(LinearLayout.HORIZONTAL);
-    gameButtons.clear();
     gameIcons.clear();
 
     LinearLayout header = gameHeader = new LinearLayout(this);
-    header.setOrientation(landscape ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+    header.setOrientation(LinearLayout.HORIZONTAL);
     header.setGravity(Gravity.CENTER_VERTICAL);
-    homeButton = gameIcon(R.drawable.ic_home_home, 0xffad7ce8, "Game menu", this::menu);
-    restartButton = new ImageButton(this);
-    restartButton.setImageResource(R.drawable.ic_restart);
-    restartButton.setScaleType(ImageView.ScaleType.CENTER);
-    restartButton.setPadding(0, 0, 0, 0);
-    restartButton.setContentDescription("Restart level");
-    restartButton.setOnClickListener(view -> restartRun());
 
     LinearLayout title = new LinearLayout(this);
     title.setOrientation(LinearLayout.VERTICAL);
     title.setGravity(landscape ? Gravity.CENTER : Gravity.START);
     levelTitle = gameLabel(mode == Progress.Mode.CLASSIC ? "Level " + level
             : mode == Progress.Mode.DAILY ? "Daily Challenge" : mode.title + " · " + level, 16);
+    levelTitle.setMaxLines(2);
+    levelTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
     levelTitle.setTypeface(null, Typeface.BOLD);
     levelTitle.setOnClickListener(view -> openGamePopup(home::levels));
     levelTitle.setOnLongClickListener(view -> {
@@ -559,7 +555,6 @@ public class MainActivity extends Activity {
     shapeTitle = gameLabel("", 12);
     shapeTitle.setMaxLines(landscape ? 2 : 1);
     shapeTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-    title.addView(levelTitle);
     shapeTitle.setVisibility(View.GONE);
 
     LinearLayout counters = new LinearLayout(this);
@@ -567,8 +562,6 @@ public class MainActivity extends Activity {
     counters.setGravity(Gravity.CENTER);
     heartsView = new HeartsView();
     remainingText = gameLabel("", 12);
-    counters.addView(heartsView, new LinearLayout.LayoutParams(dp(62), dp(22)));
-    counters.addView(remainingText);
     LinearLayout walletRow = new LinearLayout(this);
     walletRow.setOrientation(LinearLayout.HORIZONTAL);
     walletRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -581,105 +574,69 @@ public class MainActivity extends Activity {
     walletText = gameLabel("", 12);
     walletText.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
     walletRow.addView(walletText, new LinearLayout.LayoutParams(-2, -2));
-    counters.addView(walletRow);
     clockText = gameLabel("", 12);
     clockText.setVisibility(mode == Progress.Mode.TIME ? View.VISIBLE : View.GONE);
-    counters.addView(clockText);
 
+    portraitHud = null;
     if (landscape) {
-        LinearLayout navigation = new LinearLayout(this);
-        navigation.setGravity(Gravity.CENTER_VERTICAL);
-        navigation.addView(homeButton, new LinearLayout.LayoutParams(0, dp(48), 1));
-        navigation.addView(restartButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        header.addView(navigation, new LinearLayout.LayoutParams(-1, -2));
-        title.setPadding(0, dp(10), 0, dp(8));
-        header.addView(title, new LinearLayout.LayoutParams(-1, -2));
-        header.addView(counters, new LinearLayout.LayoutParams(-1, -2));
-    } else {
-        header.addView(homeButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        title.setPadding(0, 0, 0, 0);
-        title.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, dp(48), 1);
-        header.addView(title, titleParams);
+        counters.addView(heartsView, new LinearLayout.LayoutParams(dp(62), dp(22)));
+        counters.addView(remainingText);
+        counters.addView(clockText);
+        counters.setPadding(dp(7), 0, dp(7), 0);
+
+        header.addView(LandscapeGameLayout.brand(this), new LinearLayout.LayoutParams(0, dp(48), 1));
+        title.setPadding(dp(7), 0, dp(7), 0);
+        title.addView(levelTitle);
+        header.addView(title, new LinearLayout.LayoutParams(-2, dp(48)));
         header.addView(counters, new LinearLayout.LayoutParams(-2, -2));
-        LinearLayout.LayoutParams restartParams = new LinearLayout.LayoutParams(dp(48), dp(48));
-        restartParams.setMarginStart(dp(6));
-        header.addView(restartButton, restartParams);
+        walletRow.setPadding(dp(8), 0, dp(8), 0);
+        header.addView(walletRow, new LinearLayout.LayoutParams(-2, dp(48)));
+        ImageButton landscapeSettings = gameIcon(R.drawable.ic_home_settings, 0xff8495af,
+                "Settings", () -> openGamePopup(home::settings));
+        header.addView(landscapeSettings, new LinearLayout.LayoutParams(dp(48), dp(48)));
+    } else {
+        portraitHud = new PortraitGameHud(this, levelTitle, remainingText, heartsView, walletRow, clockText);
+        portraitHud.addShortcut("🎯", "Daily Challenge", () -> openGamePopup(home::daily));
+        portraitHud.addShortcut("🏆", "Leaderboard", () -> openGamePopup(home::leaderboard));
+        portraitHud.addShortcut("🎮", "Menu", () -> openGamePopup(home::show));
+        portraitHud.addShortcut("🎨", "Theme", this::showThemePicker);
+        portraitHud.addShortcut("⚙️", "Settings", () -> openGamePopup(home::settings));
+        portraitHud.addPowers(this::hint, () -> useDirectPower(Progress.Power.AUTO));
     }
     completionBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+    standardMeter = completionBar.getProgressDrawable();
     completionBar.setMax(puzzle.arrows.size());
     completionBar.setContentDescription("Puzzle completion");
-    LinearLayout.LayoutParams meterParams = new LinearLayout.LayoutParams(-1, dp(5));
-    meterParams.topMargin = dp(4);
-    LinearLayout shortcuts = new LinearLayout(this);
-    shortcuts.setOrientation(landscape ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
-    int[] shortcutIcons = {R.drawable.ic_home_levels, R.drawable.ic_home_play,
-            R.drawable.ic_home_trophy, R.drawable.ic_home_award, R.drawable.ic_home_settings};
-    int[] shortcutColors = {0xff4f9cff, 0xff38c799, 0xffffa437, 0xffe8ad39, 0xff8495af};
-    String[] shortcutLabels = {"Levels", "Game modes", "Daily Challenge", "Achievements", "Settings"};
-    Runnable[] shortcutPages = {home::levels, home::modes, home::daily, home::achievements, home::settings};
-    for (int i = 0; i < shortcutIcons.length; i++) {
-        Runnable page = shortcutPages[i];
-        ImageButton shortcut = gameIcon(shortcutIcons[i], shortcutColors[i],
-                shortcutLabels[i], () -> openGamePopup(page));
-        LinearLayout.LayoutParams params = landscape ? new LinearLayout.LayoutParams(-1, dp(48))
-                : new LinearLayout.LayoutParams(0, dp(48), 1);
-        if (landscape || i > 0) {
-            if (landscape) params.topMargin = dp(4);
-            else params.setMarginStart(dp(4));
-        }
-        shortcuts.addView(shortcut, params);
-    }
-    if (landscape) {
-        header.addView(shortcuts);
-        header.addView(completionBar, meterParams);
-    }
-    addGameControls(header, landscape);
-    if (!landscape) {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.topMargin = dp(4);
-        root.addView(shortcuts, params);
-    }
-    if (!landscape) root.addView(completionBar, meterParams);
+    ImageButton resetZoom = gameIcon(R.drawable.ic_fit, 0xff4f9cff, "Fit to Screen", () -> board.fitViewport());
 
     board = new Board(this);
     board.setClipToOutline(true);
-    LinearLayout.LayoutParams boardParams = landscape ? new LinearLayout.LayoutParams(0, -1, 1)
-            : new LinearLayout.LayoutParams(-1, 0, 1);
-    if (landscape) {
-        boardParams.setMarginStart(dp(6));
-        boardParams.setMarginEnd(dp(6));
-    } else {
-        boardParams.topMargin = dp(4);
-        boardParams.bottomMargin = dp(4);
-    }
-    root.addView(board, boardParams);
+    FrameLayout boardArea = new FrameLayout(this);
+    boardArea.addView(board, new FrameLayout.LayoutParams(-1, -1));
+    FrameLayout.LayoutParams fitParams = new FrameLayout.LayoutParams(dp(48), dp(48),
+            Gravity.TOP | Gravity.END);
+    fitParams.topMargin = dp(4);
+    fitParams.setMarginEnd(dp(4));
+    boardArea.addView(resetZoom, fitParams);
 
-    LinearLayout footer = new LinearLayout(this);
-    footer.setOrientation(LinearLayout.VERTICAL);
-    LinearLayout actions = new LinearLayout(this);
-    if (landscape) actions.setOrientation(LinearLayout.VERTICAL);
-    ImageButton hint = gameIcon(R.drawable.ic_hint, 0xffffc247, "Hint", this::hint);
-    themeButton = gameButton("Theme", this::showThemePicker);
-    themeButton.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_palette, 0, 0, 0);
-    themeButton.setCompoundDrawablePadding(dp(2));
-    ImageButton autoEscape = gameIcon(R.drawable.ic_bolt, 0xffff8a28, "Auto Escape · " + Progress.Power.AUTO.cost + " coins",
-            () -> useDirectPower(Progress.Power.AUTO));
-    ImageButton extraLife = gameIcon(R.drawable.ic_extra_life, 0xfff44354, "Extra Life · " + Progress.Power.HEART.cost + " coins",
-            () -> useDirectPower(Progress.Power.HEART));
-    ImageButton resetZoom = gameIcon(R.drawable.ic_fit, 0xff4f9cff, "Fit to Screen", () -> board.fitViewport());
-    for (View action : new View[]{hint, themeButton, autoEscape, extraLife, resetZoom}) {
-        LinearLayout.LayoutParams params = landscape ? new LinearLayout.LayoutParams(-1, dp(48))
-                : new LinearLayout.LayoutParams(0, dp(48), action == themeButton ? 1.45f : 1f);
-        if (action != hint && !landscape) params.setMarginStart(dp(4));
-        actions.addView(action, params);
+    neonHorizon = null;
+    if (landscape) {
+        addLandscapeGame(header, boardArea);
+    } else {
+        root.addView(portraitHud, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams meterParams = new LinearLayout.LayoutParams(-1, dp(3));
+        meterParams.topMargin = dp(6);
+        meterParams.setMarginStart(dp(10));
+        meterParams.setMarginEnd(dp(10));
+        root.addView(completionBar, meterParams);
+        LinearLayout.LayoutParams boardParams = new LinearLayout.LayoutParams(-1, 0, 1);
+        boardParams.topMargin = dp(5);
+        boardParams.bottomMargin = dp(2);
+        root.addView(boardArea, boardParams);
+        neonHorizon = new View(this);
+        neonHorizon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        root.addView(neonHorizon, new LinearLayout.LayoutParams(-1, dp(24)));
     }
-    footer.addView(actions);
-    instructions = gameLabel("", 12);
-    instructions.setGravity(Gravity.CENTER);
-    instructions.setPadding(dp(4), dp(3), dp(4), dp(2));
-    footer.addView(instructions, new LinearLayout.LayoutParams(-1, -2));
-    addGameControls(footer, landscape);
     applyGameTheme();
     update();
     startClock();
@@ -715,40 +672,44 @@ public class MainActivity extends Activity {
     return view;
  }
 
- private Button gameButton(String label, Runnable action) {
-    Button view = button(label, action);
-    view.setMinimumWidth(0);
-    view.setMinWidth(0);
-    view.setMinimumHeight(dp(48));
-    view.setMinHeight(dp(48));
-    view.setPadding(dp(4), 0, dp(4), 0);
-    view.setTextSize(13);
-    gameButtons.add(view);
-    return view;
- }
 
  private ImageButton gameIcon(int icon, int color, String label, Runnable action) {
     ImageButton button = new ImageButton(this);
     button.setImageResource(icon);
+    button.setTag(icon);
     button.setScaleType(ImageView.ScaleType.CENTER);
     button.setContentDescription(label);
+    button.setSoundEffectsEnabled(false);
     if (Build.VERSION.SDK_INT >= 26) button.setTooltipText(label);
-    button.setOnClickListener(view -> {
-        playUiSound(clickSample, .17f);
-        action.run();
-    });
+    button.setOnClickListener(view -> runGameShortcut(action));
     gameIcons.put(button, color);
     return button;
  }
 
- private void addGameControls(LinearLayout controls, boolean landscape) {
-    if (landscape) {
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(controls);
-        root.addView(scroll, new LinearLayout.LayoutParams(dp(110), -1));
-    } else {
-        root.addView(controls, new LinearLayout.LayoutParams(-1, -2));
-    }
+ void runGameShortcut(Runnable action) {
+    effects.play(R.raw.ui_click, .40f);
+    action.run();
+ }
+
+ private void addLandscapeGame(LinearLayout header, View boardArea) {
+    LandscapeGameLayout layout = new LandscapeGameLayout(this);
+    layout.addNavigation("Pause / Resume", R.drawable.ic_home_play, PopupChrome.WHITE, true, this::pauseGame);
+    layout.addNavigation("Restart", R.drawable.ic_restart, NeonGameChrome.CYAN, false, this::restartRun);
+    layout.addNavigation("Levels", R.drawable.ic_home_levels, 0xff4eccff, false, () -> openGamePopup(home::levels));
+    layout.addNavigation("Leaderboard", R.drawable.ic_home_trophy, PopupChrome.GOLD, false,
+            () -> openGamePopup(home::leaderboard));
+    layout.addNavigation("Daily Challenge", R.drawable.ic_menu_calendar, PopupChrome.GOLD, false,
+            () -> openGamePopup(home::daily));
+    layout.addNavigation("Themes", R.drawable.ic_palette, 0xffff89c4, false, this::showThemePicker);
+    layout.addNavigation("Menu", R.drawable.ic_menu_gamepad, 0xffffa84e, false,
+            () -> openGamePopup(home::show));
+    layout.addTool("Extra Health", R.drawable.ic_extra_life, 0xffff739f, Progress.Power.HEART.cost + " coins",
+            () -> useDirectPower(Progress.Power.HEART));
+    layout.addTool("Hint", R.drawable.ic_hint, PopupChrome.GOLD, null, this::hint);
+    layout.addTool("Undo", R.drawable.ic_undo, 0xff46c9ff, null, this::undo);
+    layout.addToolShortcut("Auto Escape · " + Progress.Power.AUTO.cost + " coins", R.drawable.ic_bolt, 0xffffa84e,
+            () -> useDirectPower(Progress.Power.AUTO));
+    layout.attach(root, header, boardArea, completionBar);
  }
 
  void applyPressFeedback(View view) {
@@ -770,49 +731,88 @@ public class MainActivity extends Activity {
 
  private void applyGameTheme() {
     GameStyle style = style();
-    boolean light = style.light;
-    int control = style.control;
+    boolean neon = neonGameplay();
+    boolean effects = !reducedEffects && !highContrast;
     int border = style.border();
     int muted = style.muted();
     int accent = style.accent;
-    root.setBackground(ThemeManager.backdrop(style));
     int boardFill = style.boardSurface(themeSelection().boardStyle());
-    board.setBackground(roundedSurface(boardFill, border, 16));
-    gameHeader.setBackground(roundedSurface(style.surface, border, 12));
-    themeButton.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(
-            ArrowColorProvider.ensureContrast(0xffac78e8, control)));
+    root.setBackground(neon ? NeonGameChrome.backdrop() : ThemeManager.backdrop(style));
+    board.setBackground(neon
+            ? NeonGameChrome.panel(this, 22, 0xffe77dff, boardFill, effects)
+            : roundedSurface(boardFill, border, 16));
+    boolean wideHeader = portraitHud == null;
+    int headerSurface = wideHeader ? 0xff151340 : PortraitGameHud.TITLE_SURFACE;
+    if (wideHeader) {
+        gameHeader.setBackground(NeonGameChrome.panel(this, 12, NeonGameChrome.VIOLET, headerSurface, effects));
+    } else {
+        portraitHud.refreshPressFeedback();
+        portraitHud.setMusicEnabled(musicEnabled());
+    }
+    if (neonHorizon != null) {
+        neonHorizon.setVisibility(neon && effects ? View.VISIBLE : View.GONE);
+        if (neon && effects && neonHorizon.getBackground() == null) neonHorizon.setBackground(NeonGameChrome.horizon());
+    }
     board.refreshShaders();
     board.invalidate();
-    levelTitle.setTextColor(fg());
+    levelTitle.setTextColor(wideHeader ? PopupChrome.WHITE : PortraitGameHud.TEXT);
+    if (mode == Progress.Mode.CLASSIC) applyClassicLevelTitle(headerSurface);
     shapeTitle.setTextColor(muted);
-    remainingText.setTextColor(muted);
-    walletText.setTextColor(muted);
-    clockText.setTextColor(accent);
-    completionBar.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
-    instructions.setTextColor(muted);
+    remainingText.setTextColor(wideHeader ? NeonGameChrome.WHITE : PortraitGameHud.TEXT);
+    walletText.setTextColor(wideHeader ? NeonGameChrome.WHITE : 0xffbac9e9);
+    clockText.setTextColor(NeonGameChrome.CYAN);
+    completionBar.setProgressTintList(neon ? null : android.content.res.ColorStateList.valueOf(accent));
+    completionBar.setProgressDrawable(neon ? NeonGameChrome.meter(this) : standardMeter);
     heartsView.applyPalette(style);
 
-    for (Button view : gameButtons) {
-        boolean themed = view == themeButton;
-        view.setTextColor(new android.content.res.ColorStateList(
-                new int[][]{{-android.R.attr.state_enabled}, {}},
-                new int[]{light ? 0xff66788e : 0xff8290a9, themed ? accent : fg()}));
-        view.setBackground(controlBackground(control, border));
-        applyPressFeedback(view);
-        view.setPadding(dp(4), 0, dp(4), 0);
-    }
     for (Map.Entry<ImageButton, Integer> action : gameIcons.entrySet()) {
         ImageButton icon = action.getKey();
-        boolean isHome = icon == homeButton;
-        icon.setBackground(isHome ? headerIconBackground() : controlBackground(control, border));
-        icon.setPadding(0, 0, 0, 0);
-        icon.setColorFilter(ArrowColorProvider.ensureContrast(action.getValue(), isHome ? style.surface : control));
-        applyPressFeedback(icon);
+        int resource = (int) icon.getTag();
+        boolean headerTile = resource == R.drawable.ic_home_settings;
+        int tint = headerTile ? PopupChrome.WHITE : neon ? NeonGameChrome.WHITE
+                : ArrowColorProvider.ensureContrast(action.getValue(), boardFill);
+        styleGameIcon(icon, tint, style, headerTile, effects);
     }
-    restartButton.setBackground(headerIconBackground());
-    applyPressFeedback(restartButton);
-    restartButton.setPadding(0, 0, 0, 0);
-    restartButton.setColorFilter(ArrowColorProvider.ensureContrast(0xff36be91, style.surface));
+ }
+
+ private void applyClassicLevelTitle(int surface) {
+    String word = "Level";
+    String label = word + " " + level;
+    String crown = portraitHud == null ? "" : "👑 ";
+    String title = crown + label;
+    levelTitle.setContentDescription(label);
+    if (highContrast) {
+        levelTitle.setTextColor(ArrowColorProvider.monochrome(surface));
+        levelTitle.setText(title);
+        return;
+    }
+    SpannableString colored = new SpannableString(title);
+    if (portraitHud == null) {
+        for (int i = 0; i < word.length(); i++) {
+            int color = ArrowColorProvider.ensureContrast(LEVEL_TITLE_COLORS[i], surface);
+            colored.setSpan(new ForegroundColorSpan(color), i, i + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+    }
+    int numberColor = ArrowColorProvider.ensureContrast(portraitHud == null ? 0xffffbc48 : 0xffffd846, surface);
+    colored.setSpan(new ForegroundColorSpan(numberColor), crown.length() + word.length() + 1, title.length(),
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    levelTitle.setText(colored);
+ }
+
+ private void styleGameIcon(ImageButton icon, int tint, GameStyle style, boolean neonTile, boolean effects) {
+    android.graphics.drawable.Drawable tile = neonTile
+            ? NeonGameChrome.panel(this, 13, NeonGameChrome.VIOLET, 0xff171338, effects) : null;
+    android.graphics.drawable.GradientDrawable mask = new android.graphics.drawable.GradientDrawable();
+    mask.setShape(neonTile ? android.graphics.drawable.GradientDrawable.RECTANGLE
+            : android.graphics.drawable.GradientDrawable.OVAL);
+    if (neonTile) mask.setCornerRadius(dp(13));
+    mask.setColor(Color.WHITE);
+    int ripple = style.light ? 0x240e2d50 : 0x30d3ecff;
+    icon.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(ripple), tile, mask));
+    icon.setPadding(0, 0, 0, 0);
+    icon.setColorFilter(tint);
+    applyPressFeedback(icon);
  }
 
  private android.graphics.drawable.GradientDrawable roundedSurface(int fill, int border, int radius) {
@@ -823,27 +823,18 @@ public class MainActivity extends Activity {
     return shape;
  }
 
- private android.graphics.drawable.Drawable headerIconBackground() {
-    android.graphics.drawable.GradientDrawable mask = new android.graphics.drawable.GradientDrawable();
-    mask.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-    mask.setColor(Color.WHITE);
-    return new android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(style().border()), null, mask);
- }
 
- private android.graphics.drawable.Drawable controlBackground(int fill, int border) {
-    int ripple = style().light ? 0x240e2d50 : 0x30d3ecff;
-    android.graphics.drawable.RippleDrawable feedback = new android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(ripple), roundedSurface(fill, border, 10), null);
-    return new android.graphics.drawable.InsetDrawable(feedback, 0, dp(4), 0, dp(4));
- }
 
  void update() {
     heartsView.updateLives(lives, mode == Progress.Mode.ZEN);
     int remaining = puzzle.remaining();
-    remainingText.setText(remaining + " left");
+    if (portraitHud == null) remainingText.setText(remaining + " left");
+    else portraitHud.setRemaining(remaining);
     remainingText.setContentDescription(remaining + (remaining == 1 ? " arrow left" : " arrows left"));
     walletText.setText(progress.coins() + (shield ? " · Shield" : ""));
+    if (portraitHud != null) {
+        portraitHud.setAutoStock(progress.stock(Progress.Power.AUTO), Progress.Power.AUTO.cost);
+    }
     completionBar.setProgress(puzzle.arrows.size() - remaining, !reducedMotion);
     updateClock();
  }
@@ -950,7 +941,7 @@ public class MainActivity extends Activity {
     busy = true;
     stopClock();
     if (mode == Progress.Mode.DAILY && challengeDay == today()) prefs.edit().remove("dailyRun").apply();
-    playUiSound(overSample, .25f);
+    effects.play(R.raw.ui_over, .53f);
     RecoveryDialog recovery = new RecoveryDialog(this, timedOut, progress.coins());
     recoveryDialog = recovery;
     recovery.show(() -> {
@@ -987,7 +978,8 @@ public class MainActivity extends Activity {
         android.content.SharedPreferences.Editor save = prefs.edit().putInt("unlocked", unlocked);
         if (mode == Progress.Mode.DAILY && challengeDay == today()) save.remove("dailyRun");
         save.apply();
-        playUiSound(result.achievements.isEmpty() ? winSample : achievementSample, .32f);
+        LeaderboardRepository.get(this).progressChanged();
+        effects.play(R.raw.ui_win, .62f);
     }
     update();
     showCelebration();
@@ -1162,19 +1154,15 @@ public class MainActivity extends Activity {
  // Legacy back dispatch for Android 12L and earlier.
  @android.annotation.SuppressLint("GestureBackNavigation")
  @Override public void onBackPressed() {
-    handleBack();
- }
-
- private void handleBack() {
-    if (playing) pauseGame();
-    else finish();
+    finish();
  }
 
  @Override protected void onResume() {
     super.onResume();
     android.util.Log.i(LOG_TAG, "step=activity_resume playing=" + playing + " level=" + level);
     inForeground = true;
-    music.setActive(musicEnabled());
+    effects.setForeground(true);
+    music.setForeground(true);
     if (playing && board != null) board.setAnimationActive(true);
     home.active(home.isShowing());
     startClock();
@@ -1187,9 +1175,9 @@ public class MainActivity extends Activity {
     inForeground = false;
     if (playing) resetEscapeCombo();
     home.active(false);
-    music.setActive(false);
+    music.setForeground(false);
+    effects.setForeground(false);
     if (playing && board != null) board.setAnimationActive(false);
-    stopWhoosh();
     stopClock();
     saveDailyRun();
     super.onPause();
@@ -1197,6 +1185,7 @@ public class MainActivity extends Activity {
 
  @Override
  protected void onDestroy() {
+    prefs.unregisterOnSharedPreferenceChangeListener(restoredProgress);
     android.util.Log.i(LOG_TAG, "step=activity_destroy playing=" + playing + " level=" + level);
     gameHandler.removeCallbacksAndMessages(null);
     home.dismiss();
@@ -1207,13 +1196,7 @@ public class MainActivity extends Activity {
         dialog.dismiss();
     }
     music.release();
-    if (escapeSounds != null) {
-        escapeSounds.setOnLoadCompleteListener(null);
-        escapeSounds.release();
-        escapeSounds = null;
-        whooshReady = false;
-    }
-    impactReady = false;
+    effects.release();
     super.onDestroy();
  }
  private final class HeartsView extends View {
@@ -1222,6 +1205,7 @@ public class MainActivity extends Activity {
     private final float scale = dp(18) / 20f;
     private int filledColor;
     private int outlineColor;
+    private Shader gloss;
     private int displayedLives = -1;
     private boolean unlimited;
 
@@ -1240,8 +1224,15 @@ public class MainActivity extends Activity {
     }
 
     void applyPalette(GameStyle style) {
-        filledColor = ArrowColorProvider.ensureContrast(style.error, style.surface);
-        outlineColor = style.muted();
+        boolean neon = neonGameplay();
+        boolean portrait = portraitHud != null;
+        filledColor = portrait ? 0xffff625d
+                : neon ? NeonGameChrome.PINK : ArrowColorProvider.ensureContrast(style.error, style.surface);
+        outlineColor = portrait ? 0xff8193bd : style.muted();
+        gloss = (portrait || neon) && !reducedEffects && !highContrast
+                ? new LinearGradient(0, 4, 0, 18, portrait ? 0xffff8f78 : 0xffff8ed5,
+                        portrait ? 0xffff484f : 0xffec128c, Shader.TileMode.CLAMP)
+                : null;
         invalidate();
     }
 
@@ -1275,7 +1266,9 @@ public class MainActivity extends Activity {
                 boolean filled = index < displayedLives;
                 paint.setColor(filled ? filledColor : outlineColor);
                 paint.setStyle(filled ? Paint.Style.FILL_AND_STROKE : Paint.Style.STROKE);
+                paint.setShader(filled ? gloss : null);
                 canvas.drawPath(heart, paint);
+                paint.setShader(null);
                 canvas.translate(23f, 0f);
             }
         }
@@ -1292,12 +1285,17 @@ public class MainActivity extends Activity {
     private final Path movingOutline = new Path();
     private final LinearGradient[] gradients = new LinearGradient[GameStyle.PALETTE_SIZE];
     private final int[] arrowPalette = new int[GameStyle.PALETTE_SIZE];
+    private final GlossyArrow glossyArrow = new GlossyArrow();
+    private final GlossyArrow.Colors[] glossyPalette = new GlossyArrow.Colors[GameStyle.PALETTE_SIZE];
+    private boolean glossyNeon;
     private final int[] particlePalette = new int[4];
     private final BoardTexture boardTexture = new BoardTexture();
     private final RectF boardArea = new RectF();
     private int impactColor, dotColor, arrowHighlight;
+    private boolean neonGloss;
     private GameStyle.Texture texture = GameStyle.Texture.NONE;
     private float[][] boardDots;
+    private float[] borderDots;
     private final IdentityHashMap<Puzzle.Arrow, Integer> mixedColors = assignMixedColors();
     private final OverScroller panScroller = new OverScroller(MainActivity.this);
     private VelocityTracker velocity;
@@ -1678,6 +1676,9 @@ public class MainActivity extends Activity {
         logStep("escape_animation_start", arrowLog(arrow) + " routeLengthPx=" + escapeLength
                 + " durationMs=" + duration + " particlesEnabled=" + showParticles);
         escapeAnimator.setDuration(duration);
+        float durationScale = Build.VERSION.SDK_INT >= 33
+                ? android.animation.ValueAnimator.getDurationScale() : 1f;
+        float soundRate = GameSounds.escapeRate(duration * durationScale);
         // Start at full speed and ease off while the tail leaves the board.
         escapeAnimator.setInterpolator(reducedMotion ? new android.view.animation.LinearInterpolator()
                 : fraction -> fraction * (1f + .45f * (1f - fraction)));
@@ -1688,7 +1689,7 @@ public class MainActivity extends Activity {
         escapeAnimator.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override
             public void onAnimationStart(android.animation.Animator animator) {
-                playWhoosh();
+                effects.escape(soundRate);
                 postInvalidateOnAnimation();
             }
 
@@ -1723,7 +1724,7 @@ public class MainActivity extends Activity {
         if (hintAnimator != null) hintAnimator.cancel();
         hintAnimator = null;
         hintPulse = 0f;
-        stopWhoosh();
+        effects.stopEscape();
         stopZoom();
         panScroller.forceFinished(true);
         recycleVelocity();
@@ -1743,6 +1744,26 @@ public class MainActivity extends Activity {
         boardArea.set(ox + (cellBounds.left - .6f) * step, oy + (cellBounds.top - .6f) * step,
                 ox + (cellBounds.right - .4f) * step, oy + (cellBounds.bottom - .4f) * step);
         boardTexture.configure(boardArea);
+        borderDots = new float[(cellBounds.width() + cellBounds.height()) * 4];
+        int edgeIndex = 0;
+        float top = oy + (cellBounds.top - .66f) * step;
+        float bottom = oy + (cellBounds.bottom - .34f) * step;
+        for (int column = cellBounds.left; column < cellBounds.right; column++) {
+            float x = ox + column * step;
+            borderDots[edgeIndex++] = x;
+            borderDots[edgeIndex++] = top;
+            borderDots[edgeIndex++] = x;
+            borderDots[edgeIndex++] = bottom;
+        }
+        float left = ox + (cellBounds.left - .66f) * step;
+        float right = ox + (cellBounds.right - .34f) * step;
+        for (int row = cellBounds.top; row < cellBounds.bottom; row++) {
+            float y = oy + row * step;
+            borderDots[edgeIndex++] = left;
+            borderDots[edgeIndex++] = y;
+            borderDots[edgeIndex++] = right;
+            borderDots[edgeIndex++] = y;
+        }
         boardDots = new float[cellBounds.height()][];
         float[] points = new float[cellBounds.width() * 2];
         for (int row = cellBounds.top; row < cellBounds.bottom; row++) {
@@ -1769,6 +1790,7 @@ public class MainActivity extends Activity {
             if (boardDots[row].length > 0) canvas.drawPoints(boardDots[row], dotsPaint);
         }
         canvas.restore();
+        if (neonGloss) canvas.drawPoints(borderDots, dotsPaint);
     }
 
     private IdentityHashMap<Puzzle.Arrow, Integer> assignMixedColors() {
@@ -1864,14 +1886,15 @@ public class MainActivity extends Activity {
         }
         Puzzle.Cell tail = arrow.cells.get(last);
         path.moveTo(x(tail), y(tail));
+        float corner = glossyNeon ? GlossyArrow.CORNER_RADIUS : .15f;
         for (int i = last - 1; i > 0; i--) {
             Puzzle.Cell cell = arrow.cells.get(i);
             Puzzle.Cell previous = arrow.cells.get(i + 1);
             Puzzle.Cell next = arrow.cells.get(i - 1);
             float px = x(cell);
             float py = y(cell);
-            path.lineTo(px + .15f * (x(previous) - px), py + .15f * (y(previous) - py));
-            path.quadTo(px, py, px + .15f * (x(next) - px), py + .15f * (y(next) - py));
+            path.lineTo(px + corner * (x(previous) - px), py + corner * (y(previous) - py));
+            path.quadTo(px, py, px + corner * (x(next) - px), py + corner * (y(next) - py));
         }
         path.lineTo(hx, hy);
     }
@@ -1882,8 +1905,12 @@ public class MainActivity extends Activity {
         int boardStyle = selection.boardStyle();
         int board = style.boardSurface(boardStyle);
         impactColor = ArrowColorProvider.ensureContrast(style.error, board);
+        neonGloss = neonGameplay() && selection.effects() && !highContrast && !ArrowColorProvider.isLight(board);
+        boolean wasGlossyNeon = glossyNeon;
+        glossyNeon = selection.mode() == ArrowColorMode.GLOSSY_NEON && selection.effects() && !highContrast;
+        if (step > 0f && glossyNeon != wasGlossyNeon) rebuildArrowPaths();
         arrowHighlight = ArrowColorProvider.isLight(board) ? 0x99ffffff : 0xbfd3d3d3;
-        dotColor = style.gridDot(boardStyle);
+        dotColor = neonGloss ? 0xff6967a7 : style.gridDot(boardStyle);
         texture = selection.effects() && !highContrast && boardStyle == 0 ? style.texture : GameStyle.Texture.NONE;
         for (int i = 0; i < particlePalette.length; i++) {
             particlePalette[i] = ArrowColorProvider.ensureContrast(style.particle(i), board);
@@ -1891,6 +1918,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < gradients.length; i++) {
             int color = ArrowColorProvider.resolve(style, selection.mode(), selection.customColor(), board, i, highContrast);
             arrowPalette[i] = color;
+            if (glossyNeon) glossyPalette[i] = GlossyArrow.Colors.from(color, board);
             gradients[i] = selection.effects() && selection.gradient() && !highContrast && step > 0f
                     ? new LinearGradient(0, 0, step * 2.3f, step * 1.7f, color,
                         ArrowColorProvider.gradientEnd(color, board), Shader.TileMode.MIRROR) : null;
@@ -1898,12 +1926,14 @@ public class MainActivity extends Activity {
     }
 
     private void addHead(Path path, Puzzle.Arrow arrow, float hx, float hy) {
-        float tipX = hx + arrow.dx * step * .29f;
-        float tipY = hy + arrow.dy * step * .29f;
+        float length = step * (glossyNeon ? .39f : .29f);
+        float wing = step * (glossyNeon ? .29f : .20f);
+        float tipX = hx + arrow.dx * length;
+        float tipY = hy + arrow.dy * length;
         path.lineTo(tipX, tipY);
-        path.moveTo(hx - arrow.dy * step * .20f, hy + arrow.dx * step * .20f);
+        path.moveTo(hx - arrow.dy * wing, hy + arrow.dx * wing);
         path.lineTo(tipX, tipY);
-        path.lineTo(hx + arrow.dy * step * .20f, hy - arrow.dx * step * .20f);
+        path.lineTo(hx + arrow.dy * wing, hy - arrow.dx * wing);
     }
 
     private void prepareEscapePath() {
@@ -1947,7 +1977,8 @@ public class MainActivity extends Activity {
             if (arrow.gone || arrow == moving || bounds.right < visibleBoard.left
                     || bounds.left > visibleBoard.right || bounds.bottom < visibleBoard.top
                     || bounds.top > visibleBoard.bottom) continue;
-            drawArrow(canvas, arrowPaths[i], arrowBodies[i], arrow);
+            Puzzle.Cell head = arrow.cells.get(0);
+            drawArrow(canvas, arrowPaths[i], arrowBodies[i], arrow, x(head), y(head));
         }
         if (moving != null) {
             float travel = blocker == null ? escapeTravelForViewport() : contactTravel();
@@ -1958,9 +1989,10 @@ public class MainActivity extends Activity {
             visibleBody.rewind();
             if (route.getSegment(offset, offset + escapeLength, visibleBody, true)) {
                 movingOutline.set(visibleBody);
-                addHead(movingOutline, moving, escapeHeadX + moving.dx * offset,
-                        escapeHeadY + moving.dy * offset);
-                drawArrow(canvas, movingOutline, visibleBody, moving);
+                float headX = escapeHeadX + moving.dx * offset;
+                float headY = escapeHeadY + moving.dy * offset;
+                addHead(movingOutline, moving, headX, headY);
+                drawArrow(canvas, movingOutline, visibleBody, moving, headX, headY);
             }
         }
         canvas.restore();
@@ -2034,15 +2066,31 @@ public class MainActivity extends Activity {
         comboPaint.clearShadowLayer();
     }
 
-    private void drawArrow(Canvas canvas, Path path, Path body, Puzzle.Arrow arrow) {
+    private void drawArrow(Canvas canvas, Path path, Path body, Puzzle.Arrow arrow, float hx, float hy) {
         int color = arrowColor(arrow);
         boolean impacted = blocker != null && impactReached && (arrow == moving || arrow == blocker.arrow);
-        float width = step * (arrow == hint ? .34f + .04f * hintPulse : arrow == pressedArrow ? .30f : .23f);
-        paint.setColor(color);
+        if (glossyNeon) {
+            float width = step * (arrow == hint ? .40f + .04f * hintPulse
+                    : arrow == pressedArrow ? .39f : GlossyArrow.BODY_WIDTH);
+            int alpha = arrow == moving ? 225 : (int) (180 * impactPulse);
+            int impact = impacted ? (impactColor & 0xffffff) | (alpha << 24) : 0;
+            glossyArrow.draw(canvas, body, hx, hy, arrow.dx, arrow.dy, step, width,
+                    glossyPalette[arrowPaletteIndex(arrow)], impact);
+            return;
+        }
+        float baseWidth = neonGloss ? .27f : .23f;
+        float width = step * (arrow == hint ? .34f + .04f * hintPulse : arrow == pressedArrow ? .30f : baseWidth);
         paint.setStrokeWidth(width);
+        if (neonGloss) {
+            paint.setColor(ArrowColorProvider.blend(color, 0xff110b29, .27f));
+            canvas.drawPath(path, paint);
+            paint.setStrokeWidth(width * .79f);
+        }
+        paint.setColor(color);
         paint.setShader(gradients[arrowPaletteIndex(arrow)]);
         canvas.drawPath(path, paint);
         paint.setShader(null);
+        paint.setStrokeWidth(width);
         if (impacted) {
             int alpha = arrow == moving ? 225 : (int) (180 * impactPulse);
             paint.setColor((impactColor & 0xffffff) | (alpha << 24));

@@ -1,0 +1,11 @@
+/build/
+**/build/
+*.avd/
+*.qcow2
+.gradle/
+.idea/
+.DS_Store
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/

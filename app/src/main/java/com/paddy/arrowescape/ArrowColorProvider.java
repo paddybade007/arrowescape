@@ -24,7 +24,8 @@ final class ArrowColorProvider {
         if (highContrast || mode == ArrowColorMode.MONOCHROME) return monochrome(board);
         int color = switch (mode) {
             case SINGLE -> custom;
-            case COLORFUL, GRADIENT -> COLORFUL[slot];
+            case COLORFUL, GRADIENT -> theme == GameStyle.ALL[GameStyle.NEON_THEME]
+                    ? theme.arrow(slot) : COLORFUL[slot];
             case NEON -> NEON[slot];
             case PASTEL -> PASTEL[slot];
             default -> theme.arrow(slot);

@@ -1,15 +1,18 @@
 package com.paddy.arrowescape;
 
-import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
 import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -24,13 +27,14 @@ final class ThemeSelectionDialog {
     private final GameStyle chrome;
     private final int rewardTier;
     private final ThemePreviewView[] previews = new ThemePreviewView[GameStyle.ALL.length];
-    private final LinearLayout[] cards = new LinearLayout[previews.length];
+    private final FrameLayout[] cards = new FrameLayout[previews.length];
+    private final TextView[] checks = new TextView[previews.length];
     private final TextView[] names = new TextView[previews.length];
     private ThemeManager.Selection draft;
     private Button modeButton, colorButton, boardButton, applyButton;
     private TextView unlockNotice;
     private Switch effectsSwitch;
-    private AlertDialog dialog;
+    private Dialog dialog;
 
     ThemeSelectionDialog(MainActivity app) {
         this.app = app;
@@ -39,13 +43,22 @@ final class ThemeSelectionDialog {
         rewardTier = app.customizationTier();
     }
 
-    AlertDialog show() {
+    Dialog show() {
+        dialog = new Dialog(app);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout shell = column();
-        shell.setPadding(app.dp(12), app.dp(8), app.dp(12), app.dp(8));
+        shell.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        shell.setBackground(PopupChrome.surface(app, 22, PopupChrome.VIOLET, 0xff141331));
+        shell.setClipToOutline(true);
+        shell.setPadding(app.dp(13), app.dp(4), app.dp(13), app.dp(7));
+        shell.addView(header(), new LinearLayout.LayoutParams(-1, app.dp(60)));
+
         ScrollView scroll = new ScrollView(app);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         scroll.setFillViewport(true);
         LinearLayout content = column();
-        content.setPadding(app.dp(2), 0, app.dp(2), app.dp(6));
+        content.setPadding(app.dp(1), 0, app.dp(1), app.dp(5));
         scroll.addView(content);
         shell.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 
@@ -54,8 +67,7 @@ final class ThemeSelectionDialog {
             String[] labels = new String[modes.length];
             for (int i = 0; i < modes.length; i++) {
                 ArrowColorMode mode = modes[i];
-                labels[i] = mode.label + (app.skinOwned(mode, rewardTier)
-                        ? "" : " · Clear " + app.clearsForSkin(mode) + " levels");
+                labels[i] = mode.label;
             }
             choose("Arrow style", labels, draft.mode().ordinal(), selected -> {
                 draft = new ThemeManager.Selection(draft.theme(), modes[selected], draft.customColor(),
@@ -63,27 +75,22 @@ final class ThemeSelectionDialog {
                 refresh();
             });
         }, false);
-        content.addView(modeButton, spacing());
-        colorButton = button("", this::showColorPicker, false);
-        content.addView(colorButton, spacing());
-
+        modeButton.setBackground(PopupChrome.action(app, 13, PopupChrome.CYAN, 0xff291955));
+        decorate(modeButton, R.drawable.ic_home_play, PopupChrome.CYAN);
         boardButton = button("", () -> choose("Board style", GameStyle.BOARDS, draft.boardStyle(), selected -> {
             draft = new ThemeManager.Selection(draft.theme(), draft.mode(), draft.customColor(),
                     selected, draft.effects());
             refresh();
         }), false);
-        content.addView(boardButton, spacing());
-        effectsSwitch = new Switch(app);
-        effectsSwitch.setText("Advanced visual effects");
-        effectsSwitch.setTextColor(chrome.ink());
-        effectsSwitch.setMinHeight(app.dp(48));
-        effectsSwitch.setOnCheckedChangeListener((view, enabled) -> {
-            if (draft.effects() == enabled) return;
-            draft = new ThemeManager.Selection(draft.theme(), draft.mode(), draft.customColor(),
-                    draft.boardStyle(), enabled);
-            refresh();
-        });
-        content.addView(effectsSwitch, spacing());
+        decorate(boardButton, R.drawable.ic_home_levels, 0xffc595ff);
+        LinearLayout options = new LinearLayout(app);
+        options.addView(modeButton, weight(false));
+        options.addView(boardButton, weight(true));
+        content.addView(options, spacing());
+
+        colorButton = button("", this::showColorPicker, false);
+        content.addView(colorButton, spacing());
+        content.addView(effectsRow(), spacing());
 
         for (int i = 0; i < cards.length; i += 2) {
             LinearLayout row = new LinearLayout(app);
@@ -92,60 +99,145 @@ final class ThemeSelectionDialog {
             else row.addView(new View(app), weight(true));
             content.addView(row, spacing());
         }
+
         unlockNotice = new TextView(app);
-        unlockNotice.setTextColor(chrome.accent);
-        unlockNotice.setTextSize(13);
+        unlockNotice.setTextColor(PopupChrome.GOLD);
+        unlockNotice.setTextSize(12);
         shell.addView(unlockNotice, spacing());
         LinearLayout footer = new LinearLayout(app);
-        footer.addView(button("Reset to Default", () -> {
+        Button reset = button("Reset to Default", () -> {
             draft = ThemeManager.DEFAULT;
             refresh();
-        }, false), weight(false));
-        applyButton = button("Apply", () -> {
-            dialog.dismiss();
-            app.applyThemeSelection(draft);
-        }, true);
+        }, false);
+        decorate(reset, R.drawable.ic_restart, PopupChrome.WHITE);
+        footer.addView(reset, weight(false));
+        applyButton = button("✓  Apply", this::applyDraft, true);
         footer.addView(applyButton, weight(true));
         shell.addView(footer, spacing());
 
+        FrameLayout cancelRow = new FrameLayout(app);
+        cancelRow.addView(new PopupChrome.Accent(app, PopupChrome.CYAN), new FrameLayout.LayoutParams(-1, -1));
+        Button cancel = button("Cancel", dialog::dismiss, false);
+        cancel.setTextColor(0xffa8d7fb);
+        cancel.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33ffffff), null,
+                surface(Color.WHITE, Color.WHITE, 12)));
+        cancelRow.addView(cancel, new FrameLayout.LayoutParams(-1, -1));
+        shell.addView(cancelRow, new LinearLayout.LayoutParams(-1, app.dp(48)));
+
         refresh();
-        dialog = app.showThemedDialog(app.themeDialogBuilder().setTitle("Themes")
-                .setView(shell).setNegativeButton("Cancel", null));
-        Window window = dialog.getWindow();
-        if (window != null) {
-            int width = Math.min(app.getResources().getConfiguration().screenWidthDp, 700);
-            int height = Math.min(app.getResources().getConfiguration().screenHeightDp - 16, 850);
-            window.setLayout(app.dp(width), app.dp(height));
-        }
+        PopupChrome.show(app, dialog, shell, 510, 760, .60f);
         return dialog;
+    }
+
+    private FrameLayout header() {
+        FrameLayout header = new FrameLayout(app);
+        header.addView(new PopupChrome.Accent(app, 0xff584aff), new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout titles = new LinearLayout(app);
+        titles.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView palette = new ImageView(app);
+        palette.setImageResource(R.drawable.ic_palette);
+        palette.setColorFilter(0xffffbd69);
+        palette.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        titles.addView(palette, new LinearLayout.LayoutParams(app.dp(37), app.dp(37)));
+        TextView title = new TextView(app);
+        title.setText("Themes");
+        title.setTextColor(PopupChrome.WHITE);
+        title.setTextSize(27);
+        title.setTypeface(null, Typeface.BOLD);
+        if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(-2, -2);
+        titleParams.setMarginStart(app.dp(12));
+        titles.addView(title, titleParams);
+        FrameLayout.LayoutParams textParams = new FrameLayout.LayoutParams(-2, -1, Gravity.START);
+        textParams.setMarginStart(app.dp(12));
+        header.addView(titles, textParams);
+        Button close = button("×", dialog::dismiss, false);
+        close.setTextSize(23);
+        close.setContentDescription("Close Themes");
+        close.setBackground(PopupChrome.action(app, 24, PopupChrome.VIOLET, 0xff281948));
+        header.addView(close, new FrameLayout.LayoutParams(app.dp(48), app.dp(48), Gravity.END | Gravity.CENTER_VERTICAL));
+        return header;
+    }
+
+    private LinearLayout effectsRow() {
+        LinearLayout row = new LinearLayout(app);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(app.dp(9), app.dp(4), app.dp(9), app.dp(4));
+        row.setBackground(PopupChrome.surface(app, 13, 0xff7152b4, 0xff221c4b));
+        TextView sparkles = new TextView(app);
+        sparkles.setText("✦");
+        sparkles.setTextSize(25);
+        sparkles.setTextColor(PopupChrome.GOLD);
+        sparkles.setGravity(Gravity.CENTER);
+        sparkles.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(sparkles, new LinearLayout.LayoutParams(app.dp(34), app.dp(42)));
+        LinearLayout words = column();
+        TextView title = new TextView(app);
+        title.setText("Advanced visual effects");
+        title.setTextColor(PopupChrome.WHITE);
+        title.setTextSize(13);
+        title.setTypeface(null, Typeface.BOLD);
+        words.addView(title);
+        TextView summary = new TextView(app);
+        summary.setText("Animations, gloss & particles");
+        summary.setTextColor(PopupChrome.MUTED);
+        summary.setTextSize(11);
+        words.addView(summary);
+        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
+        effectsSwitch = new Switch(app);
+        effectsSwitch.setContentDescription("Advanced visual effects");
+        effectsSwitch.setMinHeight(app.dp(48));
+        effectsSwitch.setTrackTintList(new ColorStateList(
+                new int[][]{{android.R.attr.state_checked}, {}}, new int[]{0xff00cbdc, 0xff615483}));
+        effectsSwitch.setThumbTintList(ColorStateList.valueOf(PopupChrome.WHITE));
+        effectsSwitch.setOnCheckedChangeListener((view, enabled) -> {
+            if (draft.effects() == enabled) return;
+            draft = new ThemeManager.Selection(draft.theme(), draft.mode(), draft.customColor(),
+                    draft.boardStyle(), enabled);
+            refresh();
+        });
+        row.addView(effectsSwitch, new LinearLayout.LayoutParams(-2, -2));
+        return row;
     }
 
     void openArrowStyles() { modeButton.performClick(); }
 
-    private LinearLayout card(int index) {
+    private FrameLayout card(int index) {
         GameStyle theme = GameStyle.ALL[index];
-        LinearLayout card = column();
+        FrameLayout card = new FrameLayout(app);
         cards[index] = card;
-        card.setPadding(app.dp(5), app.dp(5), app.dp(5), app.dp(5));
+        card.setPadding(app.dp(5), app.dp(5), app.dp(5), app.dp(4));
         card.setFocusable(true);
+        LinearLayout stack = column();
         previews[index] = new ThemePreviewView(app, theme, app.highContrast);
-        previews[index].setBackground(surface(theme.board, 0, 9));
+        previews[index].setBackground(surface(theme.board, 0, 10));
         previews[index].setClipToOutline(true);
-        card.addView(previews[index], new LinearLayout.LayoutParams(-1, app.dp(82)));
+        stack.addView(previews[index], new LinearLayout.LayoutParams(-1, app.dp(82)));
         TextView title = new TextView(app);
-        title.setTextColor(chrome.ink());
-        title.setTextSize(13);
+        title.setTextSize(12);
         title.setTypeface(null, Typeface.BOLD);
         title.setGravity(Gravity.CENTER);
-        title.setMinHeight(app.dp(38));
+        title.setMinHeight(app.dp(29));
         title.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         names[index] = title;
-        card.addView(title);
+        stack.addView(title, new LinearLayout.LayoutParams(-1, -2));
+        card.addView(stack, new FrameLayout.LayoutParams(-1, -2));
+
+        TextView check = new TextView(app);
+        check.setText("✓");
+        check.setTypeface(null, Typeface.BOLD);
+        check.setTextColor(0xff09262e);
+        check.setTextSize(15);
+        check.setGravity(Gravity.CENTER);
+        check.setBackground(surface(PopupChrome.CYAN, PopupChrome.CYAN, 12));
+        check.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        checks[index] = check;
+        card.addView(check, new FrameLayout.LayoutParams(app.dp(23), app.dp(23), Gravity.TOP | Gravity.END));
         card.setOnClickListener(view -> {
             draft = new ThemeManager.Selection(index, draft.mode(), draft.customColor(),
                     draft.boardStyle(), draft.effects());
             refresh();
-            if (!app.reducedMotion && draft.effects()) {
+            if (draft.effects()) {
                 view.animate().cancel();
                 view.setScaleX(.97f);
                 view.setScaleY(.97f);
@@ -155,16 +247,21 @@ final class ThemeSelectionDialog {
         return card;
     }
 
+    private void applyDraft() {
+        dialog.dismiss();
+        app.applyThemeSelection(draft);
+    }
+
     private void refresh() {
-        modeButton.setText("Arrow style · " + draft.mode().label);
+        modeButton.setText("Arrow Style  ›\n" + draft.mode().label);
         colorButton.setVisibility(draft.mode() == ArrowColorMode.SINGLE ? View.VISIBLE : View.GONE);
         colorButton.setText("Arrow color · " + hex(draft.customColor()));
-        boardButton.setText(GameStyle.BOARDS[draft.boardStyle()]);
+        boardButton.setText(GameStyle.BOARDS[draft.boardStyle()] + "  ›");
         effectsSwitch.setChecked(draft.effects());
         boolean themeUnlocked = app.themeOwned(draft.theme(), rewardTier);
         boolean skinUnlocked = app.skinOwned(draft.mode(), rewardTier);
         boolean canApply = themeUnlocked && skinUnlocked;
-        applyButton.setEnabled(canApply);
+        applyButton.setEnabled(skinUnlocked);
         applyButton.setAlpha(canApply ? 1f : .58f);
         applyButton.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, canApply ? 0 : R.drawable.ic_lock, 0);
         applyButton.setCompoundDrawableTintList(ColorStateList.valueOf(applyButton.getCurrentTextColor()));
@@ -178,13 +275,16 @@ final class ThemeSelectionDialog {
             boolean selected = draft.theme() == i;
             String name = GameStyle.ALL[i].name;
             boolean owned = app.themeOwned(i, rewardTier);
-            names[i].setText(name + (selected ? "  ✓" : "") + (owned ? "" : "\nClear " + 2 * i + " levels"));
+            GameStyle theme = GameStyle.ALL[i];
+            names[i].setText(name + (owned ? "" : "\nClear " + 2 * i + " levels"));
+            names[i].setTextColor(selected ? PopupChrome.CYAN : PopupChrome.WHITE);
+            checks[i].setVisibility(selected ? View.VISIBLE : View.GONE);
             cards[i].setSelected(selected);
             cards[i].setContentDescription(name + (selected ? ", selected" : "")
                     + (owned ? "" : ", locked, clear " + 2 * i + " levels"));
-            cards[i].setBackground(new RippleDrawable(ColorStateList.valueOf(chrome.border()),
-                    surface(selected ? chrome.control : chrome.surface,
-                            selected ? chrome.accent : chrome.border(), 13), null));
+            int edge = selected ? PopupChrome.CYAN : ArrowColorProvider.blend(PopupChrome.VIOLET, theme.accent, .45f);
+            int fill = ArrowColorProvider.blend(0xff201942, theme.accent, .12f);
+            cards[i].setBackground(PopupChrome.action(app, 14, edge, fill));
             previews[i].preview(draft);
         }
     }
@@ -250,20 +350,31 @@ final class ThemeSelectionDialog {
     }
 
     private Button button(String label, Runnable action, boolean primary) {
-        Button button = new Button(app);
-        button.setAllCaps(false);
-        button.setText(label);
-        button.setTextSize(13);
+        Button button = app.button(label, action);
+        button.setTextSize(primary ? 15 : 12);
+        button.setTypeface(null, Typeface.BOLD);
+        button.setTextColor(PopupChrome.WHITE);
         button.setMinHeight(app.dp(48));
         button.setMinimumWidth(0);
         button.setMinWidth(0);
+        button.setBackground(primary
+                ? PopupChrome.primary(app, 13, 0xff048a9e, 0xff345bd1, 0xffbc37e0)
+                : PopupChrome.action(app, 13, 0xff8e59c2, 0xff221749));
         button.setPadding(app.dp(6), app.dp(4), app.dp(6), app.dp(4));
-        button.setTextColor(primary ? ArrowColorProvider.monochrome(chrome.accent) : chrome.ink());
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(chrome.border()),
-                surface(primary ? chrome.accent : chrome.control, chrome.border(), 10), null));
         app.applyPressFeedback(button);
-        button.setOnClickListener(view -> action.run());
         return button;
+    }
+
+    private void decorate(Button button, int icon, int tint) {
+        Drawable resource = app.getDrawable(icon);
+        if (resource == null) return;
+        Drawable drawable = resource.mutate();
+        drawable.setTint(tint);
+        drawable.setBounds(0, 0, app.dp(18), app.dp(18));
+        button.setCompoundDrawablesRelative(drawable, null, null, null);
+        button.setCompoundDrawablePadding(app.dp(5));
+        button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        button.setPaddingRelative(app.dp(10), app.dp(4), app.dp(5), app.dp(4));
     }
 
     private LinearLayout column() {

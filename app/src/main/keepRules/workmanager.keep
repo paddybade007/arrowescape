@@ -1,0 +1,4 @@
+# Room creates WorkManager's generated database through its no-argument constructor.
+-keep,allowoptimization class androidx.work.impl.WorkDatabase_Impl {
+    <init>();
+}

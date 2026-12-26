@@ -45,7 +45,8 @@ record LevelConfig(int level, int rows, int columns, int shape, String expansion
             }
         }
         int shape = Puzzle.SQUARE;
-        if (level % 5 == 0) shape = MILESTONES[(level / 5 - 1) % MILESTONES.length];
+        if (level == 15) shape = 45;
+        else if (level % 5 == 0) shape = MILESTONES[(level / 5 - 1) % MILESTONES.length];
         else if (level == 19 || level == 27 || level > 30 && level % 9 == 1) {
             shape = level == 27 || level % 2 == 0 ? 43 : 44;
         }

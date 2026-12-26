@@ -3,13 +3,20 @@ package com.paddy.arrowescape;
 import android.animation.ValueAnimator;
 import android.app.Dialog;
 import android.content.res.ColorStateList;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
+import android.view.View;
 import android.view.Window;
 import android.widget.Button;
 import android.widget.ImageView;
@@ -18,98 +25,97 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 final class RecoveryDialog {
+    private static final int WHITE = 0xfff7f7ff;
+    private static final int MUTED = 0xffc1cae3;
+    private static final int GOLD = 0xffffdd65;
+    private static final int PINK = 0xffff6688;
+    private static final int BLUE = 0xff64afff;
+    private static final int VIOLET = 0xffa575ff;
+
     private final MainActivity app;
-    private final GameStyle style;
     private final Dialog dialog;
     private final boolean animate;
     private final boolean timeout;
     private final int balance;
     private final LinearLayout panel;
     private final ImageView[] hearts = new ImageView[3];
-    private final Button[] purchases = new Button[2];
+    private final LinearLayout[] offers = new LinearLayout[2];
     private TextView coins;
-    private Button retry, home;
+    private Button restore, retry, home;
     private ValueAnimator coinAnimation;
+    private int selectedHealth;
     private boolean committed;
 
     RecoveryDialog(MainActivity app, boolean timeout, int balance) {
         this.app = app;
         this.timeout = timeout;
         this.balance = balance;
-        style = app.style();
-        animate = !app.reducedMotion && !app.reducedEffects;
+        animate = !app.reducedEffects;
         dialog = new Dialog(app);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setCancelable(false);
-        dialog.setCanceledOnTouchOutside(false);
         panel = column();
-        panel.setPadding(dp(16), dp(14), dp(16), dp(12));
-        GradientDrawable chrome = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{style.surface, ArrowColorProvider.blend(style.surface, style.control, .42f)});
-        chrome.setCornerRadius(dp(24));
-        chrome.setStroke(dp(1), style.border());
-        panel.setBackground(chrome);
+        panel.setPadding(dp(14), dp(10), dp(14), dp(14));
     }
 
     void dismiss() { dialog.dismiss(); }
 
     void show(Runnable onDismiss, Runnable onRetry, Runnable onHome) {
-        TextView level = label("Level " + app.level, 13, style.muted(), true);
+        GameStyle style = app.style();
+        int ink = timeout ? style.ink() : WHITE;
+        TextView level = label("Level " + app.level, 14, timeout ? style.muted() : WHITE, true);
         level.setGravity(Gravity.CENTER);
-        panel.addView(level);
-        TextView title = label(timeout ? "Time’s Up" : "Out of Lives", 28, style.ink(), true);
+        level.setPadding(dp(14), dp(4), dp(14), dp(4));
+        if (!timeout) level.setBackground(surface(0xff543088, 0xff26184c, VIOLET, 16));
+        center(panel, level, 0);
+        TextView title = label(timeout ? "Time’s Up" : "Out of Lives", 27, ink, true);
         title.setGravity(Gravity.CENTER);
-        add(panel, title, 2);
+        if (!timeout && !app.reducedEffects) title.setShadowLayer(dp(7), 0, dp(1), 0x99f43b91);
+        add(panel, title, 4);
+        if (!timeout) addHearts();
+        addWallet(timeout ? style.gold() : GOLD);
 
         if (!timeout) {
-            LinearLayout row = new LinearLayout(app);
-            row.setGravity(Gravity.CENTER);
-            row.setContentDescription("0 of 3 lives");
-            for (int i = 0; i < hearts.length; i++) {
-                ImageView heart = icon(R.drawable.ic_heart_empty, style.error);
-                heart.setAlpha(.76f);
-                LinearLayout.LayoutParams slot = new LinearLayout.LayoutParams(dp(32), dp(32));
-                slot.setMargins(dp(4), 0, dp(4), 0);
-                row.addView(heart, slot);
-                hearts[i] = heart;
-            }
-            add(panel, row, 8);
+            addOffer(0, 1, "Extra Life +1", "Get 1 life and continue playing");
+            addOffer(1, 3, "Full Health +3", "Restore all 3 lives");
+            restore = button("Restore Health", R.drawable.ic_heart_full, WHITE,
+                    surface(0xff53df63, 0xff00833c, 0xff83f4a2, 16), () -> buy(selectedHealth));
+            selectOffer(balance >= Progress.recoveryCost(1) ? 1 : 0);
+            add(panel, restore, 10);
         }
 
-        LinearLayout wallet = new LinearLayout(app);
-        wallet.setGravity(Gravity.CENTER);
-        wallet.addView(icon(R.drawable.ic_home_coin, style.gold()), new LinearLayout.LayoutParams(dp(22), dp(22)));
-        coins = label("", 15, style.gold(), true);
-        coins.setPadding(dp(6), 0, 0, 0);
-        showBalance(balance);
-        wallet.addView(coins);
-        add(panel, wallet, 6);
+        retry = button("Retry Level · Free", timeout ? 0 : R.drawable.ic_restart,
+                timeout ? ArrowColorProvider.monochrome(style.accent) : WHITE,
+                timeout ? surface(style.accent, style.accent, style.border(), 12)
+                        : surface(0xff39c7fa, 0xff0873d6, 0xff6ce8ff, 16), () -> leave(onRetry));
+        home = button(timeout ? "Game menu" : "Game Menu", timeout ? 0 : R.drawable.ic_home_home, ink,
+                timeout ? surface(style.surface, style.surface, style.border(), 12)
+                        : surface(0xff222b48, 0xff171b31, 0xff7988b7, 14), () -> leave(onHome));
+        add(panel, retry, 7);
+        add(panel, home, 7);
 
-        if (!timeout) {
-            addOffer(0, "Extra Life +1", 1, R.drawable.ic_extra_life);
-            addOffer(1, "Full Health +3", 3, R.drawable.ic_heart_full);
-        }
-
-        retry = button("Retry Level · Free", true, () -> leave(onRetry));
-        home = button("Game menu", false, () -> leave(onHome));
-        add(panel, retry, 9);
-        add(panel, home, 4);
         ScrollView scroll = new ScrollView(app);
-        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(false);
         scroll.setClipToOutline(true);
-        scroll.setBackground(surface(style.surface, style.border(), 24));
+        scroll.setBackground(timeout ? surface(style.surface, style.surface, style.border(), 24)
+                : surface(0xff182747, 0xff170f2e, 0xff899eff, 24));
         scroll.addView(panel);
         dialog.setContentView(scroll);
         dialog.setOnDismissListener(closed -> {
             if (coinAnimation != null) coinAnimation.cancel();
             onDismiss.run();
         });
-        dialog.show();
         Window window = dialog.getWindow();
         if (window != null) {
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            int width = Math.min(450, app.getResources().getConfiguration().screenWidthDp - 24);
-            window.setLayout(dp(width), -2);
+            if (!timeout) window.setDimAmount(.55f);
+        }
+        dialog.show();
+        if (window != null) {
+            int screenWidth = app.getResources().getConfiguration().screenWidthDp;
+            int width = timeout ? screenWidth - 24
+                    : Math.min(screenWidth - 20, Math.max(300, Math.round(screenWidth * .82f)));
+            window.setLayout(dp(Math.min(450, width)), -2);
         }
         if (animate) {
             panel.setAlpha(.45f);
@@ -118,34 +124,97 @@ final class RecoveryDialog {
         }
     }
 
-    private void addOffer(int index, String name, int lives, int image) {
-        int cost = Progress.recoveryCost(lives);
-        boolean affordable = balance >= cost;
-        LinearLayout card = column();
-        card.setPadding(dp(10), dp(7), dp(10), dp(6));
-        card.setBackground(surface(style.control, style.border(), 14));
+    private void addHearts() {
+        BrokenHeart art = new BrokenHeart();
+        panel.addView(art, new LinearLayout.LayoutParams(-1, dp(48)));
         LinearLayout row = new LinearLayout(app);
+        row.setGravity(Gravity.CENTER);
+        row.setContentDescription("0 of 3 lives");
+        row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        for (int i = 0; i < hearts.length; i++) {
+            ImageView heart = icon(R.drawable.ic_heart_empty, PINK);
+            LinearLayout.LayoutParams slot = new LinearLayout.LayoutParams(dp(29), dp(24));
+            slot.setMargins(dp(5), 0, dp(5), 0);
+            row.addView(heart, slot);
+            hearts[i] = heart;
+        }
+        add(panel, row, 0);
+    }
+
+    private void addWallet(int color) {
+        LinearLayout wallet = new LinearLayout(app);
+        wallet.setGravity(Gravity.CENTER);
+        wallet.setPadding(dp(13), dp(3), dp(13), dp(3));
+        if (!timeout) wallet.setBackground(surface(0xff302743, 0xff211f34, 0xff65557a, 14));
+        wallet.addView(icon(R.drawable.coin_icon, 0), new LinearLayout.LayoutParams(dp(20), dp(20)));
+        coins = label("", 15, color, true);
+        coins.setPadding(dp(6), 0, 0, 0);
+        showBalance(balance);
+        wallet.addView(coins);
+        center(panel, wallet, 6);
+    }
+
+    private void addOffer(int index, int health, String name, String description) {
+        int cost = Progress.recoveryCost(health);
+        LinearLayout row = new LinearLayout(app) {
+            @Override public CharSequence getAccessibilityClassName() {
+                return android.widget.Button.class.getName();
+            }
+        };
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.addView(icon(image, style.accent), new LinearLayout.LayoutParams(dp(22), dp(22)));
-        TextView title = label(name, 16, style.ink(), true);
-        title.setPadding(dp(8), 0, 0, 0);
-        row.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        row.addView(label(cost + " coins", 13, style.ink(), true));
-        card.addView(row);
-        Button purchase = button(affordable ? "Restore Health" : "Not enough coins", false, () -> buy(lives));
-        purchase.setEnabled(affordable);
-        purchase.setAlpha(affordable ? 1f : .65f);
-        purchase.setContentDescription((affordable ? "Restore " + name : name + ", not enough coins")
-                + ", " + cost + " coins");
-        purchases[index] = purchase;
-        add(card, purchase, 4);
-        add(panel, card, 7);
+        row.setMinimumHeight(dp(46));
+        row.setPadding(dp(8), dp(4), dp(8), dp(4));
+        row.addView(icon(health == 1 ? R.drawable.ic_extra_life : R.drawable.ic_heart_full, PINK),
+                new LinearLayout.LayoutParams(dp(27), dp(27)));
+        LinearLayout words = column();
+        words.setPaddingRelative(dp(7), 0, dp(4), 0);
+        words.addView(label(name, 14, WHITE, true));
+        words.addView(label(description, 10, MUTED, false));
+        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
+        View divider = new View(app);
+        divider.setBackgroundColor(0xff7182ad);
+        row.addView(divider, new LinearLayout.LayoutParams(dp(1), dp(23)));
+
+        ImageView coin = icon(R.drawable.coin_icon, 0);
+        LinearLayout.LayoutParams coinParams = new LinearLayout.LayoutParams(dp(17), dp(17));
+        coinParams.setMarginStart(dp(8));
+        coinParams.setMarginEnd(dp(4));
+        row.addView(coin, coinParams);
+        row.addView(label(cost + " coins", 13, GOLD, true));
+        row.setContentDescription(name + ", " + description + ", " + cost + " coins"
+                + (balance < cost ? ", not enough coins" : ""));
+        row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        row.setOnClickListener(view -> selectOffer(health));
+        row.setEnabled(balance >= cost);
+        row.setFocusable(true);
+        offers[index] = row;
+        add(panel, row, index == 0 ? 9 : 5);
+    }
+
+    private void selectOffer(int health) {
+        selectedHealth = health;
+        for (int i = 0; i < offers.length; i++) {
+            LinearLayout row = offers[i];
+            boolean selected = health == (i == 0 ? 1 : 3);
+            int edge = i == 0 ? BLUE : VIOLET;
+            row.setSelected(selected);
+            row.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40ffffff),
+                    surface(i == 0 ? 0xff203d66 : 0xff3c275d,
+                            i == 0 ? 0xff131e37 : 0xff231935, selected ? edge : (i == 0 ? 0xff4a76b7 : 0xff7852af), 12),
+                    null));
+        }
+        restore.setEnabled(health != 0);
+        restore.setAlpha(health != 0 ? 1f : .45f);
+        restore.setContentDescription(health == 0 ? "Restore Health, not enough coins"
+                : "Restore Health, " + health + (health == 1 ? " life, " : " lives, ")
+                        + Progress.recoveryCost(health) + " coins");
     }
 
     private void buy(int health) {
         if (committed || !app.purchaseRecovery(health)) return;
         committed = true;
-        for (Button purchase : purchases) purchase.setEnabled(false);
+        for (LinearLayout offer : offers) offer.setEnabled(false);
+        restore.setEnabled(false);
         retry.setEnabled(false);
         home.setEnabled(false);
         if (app.haptics) panel.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
@@ -182,18 +251,29 @@ final class RecoveryDialog {
 
     private void showBalance(int amount) { coins.setText(amount + " coins"); }
 
-    private Button button(String text, boolean primary, Runnable action) {
+    private Button button(String text, int image, int color, Drawable background, Runnable action) {
         Button button = new Button(app);
         button.setAllCaps(false);
         button.setText(text);
-        button.setMinHeight(dp(48));
-        button.setTextSize(14);
+        button.setMinHeight(dp(40));
+        button.setMinimumHeight(dp(40));
+        button.setTextSize(15);
         button.setTypeface(null, Typeface.BOLD);
-        int fill = primary ? style.accent : style.surface;
-        button.setTextColor(primary ? ArrowColorProvider.monochrome(fill) : style.ink());
+        button.setTextColor(color);
         button.setPadding(dp(8), dp(4), dp(8), dp(4));
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(style.border()),
-                surface(fill, style.border(), 12), null));
+        if (image != 0) {
+            Drawable glyph = app.getDrawable(image);
+            if (glyph != null) {
+                glyph.mutate().setTint(color);
+                glyph.setBounds(0, 0, dp(17), dp(17));
+                android.text.SpannableString caption = new android.text.SpannableString("\uFFFC   " + text);
+                caption.setSpan(new android.text.style.ImageSpan(glyph, android.text.style.ImageSpan.ALIGN_BASELINE),
+                        0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                button.setText(caption);
+                button.setContentDescription(text);
+            }
+        }
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x44ffffff), background, null));
         app.applyPressFeedback(button);
         button.setOnClickListener(view -> action.run());
         return button;
@@ -202,8 +282,8 @@ final class RecoveryDialog {
     private ImageView icon(int resource, int color) {
         ImageView view = new ImageView(app);
         view.setImageResource(resource);
-        view.setColorFilter(color);
-        view.setImportantForAccessibility(ImageView.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        if (color != 0) view.setColorFilter(color);
+        view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         return view;
     }
 
@@ -222,19 +302,90 @@ final class RecoveryDialog {
         return layout;
     }
 
-    private void add(LinearLayout parent, android.view.View child, int gap) {
+    private void add(LinearLayout parent, View child, int gap) {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.topMargin = dp(gap);
         parent.addView(child, params);
     }
 
-    private GradientDrawable surface(int color, int border, int radius) {
-        GradientDrawable drawable = new GradientDrawable();
-        drawable.setColor(color);
-        drawable.setStroke(dp(1), border);
+    private void center(LinearLayout parent, View child, int gap) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
+        params.gravity = Gravity.CENTER_HORIZONTAL;
+        params.topMargin = dp(gap);
+        parent.addView(child, params);
+    }
+
+    private GradientDrawable surface(int top, int bottom, int border, int radius) {
+        GradientDrawable drawable = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{top, bottom});
+        drawable.setStroke(Math.max(1, dp(1)), border);
         drawable.setCornerRadius(dp(radius));
         return drawable;
     }
 
     private int dp(int value) { return app.dp(value); }
+
+    private final class BrokenHeart extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path pulse = new Path();
+        private final Path heart = new Path();
+        private final Path crack = new Path();
+        private final Shader fill = new LinearGradient(0, -22, 0, 22,
+                0xffff9eb3, 0xffff214e, Shader.TileMode.CLAMP);
+
+        BrokenHeart() {
+            super(app);
+            setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            pulse.moveTo(-104, 3);
+            pulse.lineTo(-59, 3);
+            pulse.lineTo(-54, 0);
+            pulse.lineTo(-49, 6);
+            pulse.lineTo(-43, -13);
+            pulse.lineTo(-39, 17);
+            pulse.lineTo(-34, 2);
+            pulse.lineTo(-24, 3);
+            pulse.moveTo(24, 3);
+            pulse.lineTo(42, 3);
+            pulse.lineTo(47, -11);
+            pulse.lineTo(51, 15);
+            pulse.lineTo(57, 1);
+            pulse.lineTo(62, 3);
+            pulse.lineTo(104, 3);
+            heart.moveTo(0, -12);
+            heart.cubicTo(-15, -33, -45, -9, -19, 11);
+            heart.lineTo(0, 24);
+            heart.lineTo(19, 11);
+            heart.cubicTo(45, -9, 15, -33, 0, -12);
+            heart.close();
+            crack.moveTo(1, -13);
+            crack.lineTo(-5, -5);
+            crack.lineTo(4, 2);
+            crack.lineTo(-2, 10);
+            crack.lineTo(1, 17);
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            canvas.save();
+            canvas.translate(getWidth() / 2f, getHeight() / 2f);
+            float scale = Math.min(getWidth() / 220f, getHeight() / 55f);
+            canvas.scale(scale, scale);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1.6f);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setColor(0xffed588a);
+            canvas.drawPath(pulse, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setShader(fill);
+            if (!app.reducedEffects) paint.setShadowLayer(8, 0, 0, 0xffef2670);
+            canvas.drawPath(heart, paint);
+            paint.clearShadowLayer();
+            paint.setShader(null);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setColor(0xffb31a48);
+            paint.setStrokeWidth(3.5f);
+            canvas.drawPath(crack, paint);
+            canvas.restore();
+        }
+    }
 }

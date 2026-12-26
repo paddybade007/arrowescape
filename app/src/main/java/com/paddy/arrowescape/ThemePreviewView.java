@@ -26,6 +26,7 @@ final class ThemePreviewView extends View {
     private final int[] colors = new int[ROUTES.length];
     private ThemeManager.Selection settings;
     private float unit, left, top;
+    private boolean gloss;
 
     ThemePreviewView(Context context, GameStyle style, boolean highContrast) {
         super(context);
@@ -34,7 +35,9 @@ final class ThemePreviewView extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setStrokeJoin(Paint.Join.ROUND);
-        for (int i = 0; i < paths.length; i++) paths[i] = new Path();
+        for (int i = 0; i < paths.length; i++) {
+            paths[i] = new Path();
+        }
     }
 
     void preview(ThemeManager.Selection settings) {
@@ -46,6 +49,7 @@ final class ThemePreviewView extends View {
     private void updateColors() {
         if (settings == null) return;
         int board = style.boardSurface(settings.boardStyle());
+        gloss = settings.effects() && !highContrast && !ArrowColorProvider.isLight(board);
         for (int i = 0; i < colors.length; i++) {
             int color = ArrowColorProvider.resolve(style, settings.mode(), settings.customColor(), board, i, highContrast);
             colors[i] = color;
@@ -96,11 +100,22 @@ final class ThemePreviewView extends View {
         }
         paint.setStyle(Paint.Style.STROKE);
         for (int i = 0; i < paths.length; i++) {
+            float width = unit * .23f;
+            paint.setStrokeWidth(width);
+            if (gloss) {
+                paint.setColor(ArrowColorProvider.blend(colors[i], 0xff14102b, .28f));
+                canvas.drawPath(paths[i], paint);
+                paint.setStrokeWidth(width * .76f);
+            }
             paint.setColor(colors[i]);
-            paint.setStrokeWidth(unit * .23f);
             paint.setShader(shaders[i]);
             canvas.drawPath(paths[i], paint);
             paint.setShader(null);
+            if (gloss) {
+                paint.setColor(ArrowColorProvider.blend(colors[i], 0xffffffff, .40f));
+                paint.setStrokeWidth(width * .13f);
+                canvas.drawPath(paths[i], paint);
+            }
         }
     }
 }

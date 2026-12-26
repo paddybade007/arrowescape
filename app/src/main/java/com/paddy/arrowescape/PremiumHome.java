@@ -13,7 +13,6 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -63,73 +62,27 @@ final class PremiumHome {
     }
 
     void show() {
-        page("Game menu");
-        content.addView(action("Levels", this::levels, true), gap());
-        content.addView(action("Game modes", this::modes, false), gap());
-        content.addView(action("Daily Challenge", this::daily, false), gap());
-        content.addView(action("Daily Missions", this::missions, false), gap());
-        content.addView(action("Achievements", this::achievements, false), gap());
-        content.addView(action("Themes", app::showThemePicker, false), gap());
-        content.addView(action("Arrow Skins", () -> app.showThemePicker(true), false), gap());
-        content.addView(action("Settings", this::settings, false), gap());
-        addUnlockCard();
+        Dialog menu = prepareDialog();
+        content = null;
+        GameMenuPanel panel = new GameMenuPanel(app, menu::dismiss);
+        panel.addRow("Levels", "Choose and play levels",
+                R.drawable.ic_menu_layers, 0xffe1c5ff, true, this::levels);
+        panel.addRow("Daily Challenge", "A fresh puzzle every day",
+                R.drawable.ic_menu_calendar, 0xffffbc48, false, this::daily);
+        panel.addRow("Achievements", "Unlock badges & earn coins",
+                R.drawable.ic_home_trophy, 0xffffc53d, false, this::achievements);
+        panel.addRow("Themes", "Change look & feel",
+                R.drawable.ic_palette, 0xffff89c4, false, app::showThemePicker);
+        panel.addRow("Arrow Skins", "Customize arrow styles",
+                R.drawable.ic_menu_sparkles, 0xffffcd54, false, () -> app.showThemePicker(true));
+        panel.addUnlocks(progress);
+        panel.showIn(menu);
     }
 
-    private void addUnlockCard() {
-        int clears = progress.completedClassicCount();
-        int tier = clears / 2;
-        int nextTheme = 0;
-        while (nextTheme < GameStyle.ALL.length && progress.themeOwned(nextTheme, tier)) nextTheme++;
-        ArrowColorMode nextSkin = null;
-        int skinGoal = Integer.MAX_VALUE;
-        for (ArrowColorMode mode : ArrowColorMode.values()) {
-            int goal = progress.clearsForSkin(mode);
-            if (!progress.skinOwned(mode, tier) && goal < skinGoal) {
-                nextSkin = mode;
-                skinGoal = goal;
-            }
-        }
-        if (nextTheme == GameStyle.ALL.length && nextSkin == null) return;
-        LinearLayout card = panel();
-        TextView title = label("Upcoming unlocks", 16, app.style().ink());
-        title.setTypeface(null, Typeface.BOLD);
-        card.addView(title);
-        if (nextTheme < GameStyle.ALL.length) {
-            addRewardRow(card, "Theme · " + GameStyle.ALL[nextTheme].name, clears, nextTheme * 2);
-        }
-        if (nextSkin != null) addRewardRow(card, "Arrow skin · " + nextSkin.label, clears, skinGoal);
-        content.addView(card, gap());
-    }
-
-    private void addRewardRow(LinearLayout parent, String name, int clears, int goal) {
-        parent.addView(label(name + "  ·  " + clears + "/" + goal + " levels", 13, app.style().muted()), gap());
-        addDashboardMeter(parent, goal, clears);
-    }
-
-    private void addDashboardMeter(LinearLayout parent, int goal, int value) {
-        ProgressBar progressBar = meter(goal, value);
-        progressBar.setProgressBackgroundTintList(ColorStateList.valueOf(app.style().border()));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(8));
-        params.topMargin = dp(3);
-        parent.addView(progressBar, params);
-    }
-
-    void modes() {
-        page("Choose a mode");
-        modeRow("Classic", Puzzle.CLASSIC_LEVEL_COUNT + " puzzles with three lives", () -> levels());
-        modeRow("Daily Challenge", "A fresh solvable puzzle every day", this::daily);
-        modeRow("Zen", "Unlimited lives and no timer", () -> app.launch(Progress.Mode.ZEN, progress.unlocked()));
-        modeRow("Time Attack", "Clear the puzzle before the countdown ends",
-                () -> app.launch(Progress.Mode.TIME, progress.unlocked()));
-        modeRow("Endless", "Continue at stage " + progress.endlessStage(),
-                () -> app.launch(Progress.Mode.ENDLESS, progress.endlessStage()));
-    }
-
-    private void modeRow(String title, String description, Runnable click) {
-        LinearLayout row = panel();
-        row.addView(label(description, 14, app.style().muted()));
-        row.addView(action(title, click, false), gap());
-        content.addView(row, gap());
+    void leaderboard() {
+        Dialog page = prepareDialog();
+        content = null;
+        new LeaderboardScreen(app, page::dismiss).showIn(page);
     }
 
     void levels() {
@@ -145,7 +98,7 @@ final class PremiumHome {
         content = null;
         countdownDay = app.today();
         DailyChallengePanel challenge = new DailyChallengePanel(app, progress, countdownDay, challengeDialog::dismiss,
-                () -> app.launch(Progress.Mode.DAILY, 1), this::missions, this::history, this::show);
+                () -> app.launch(Progress.Mode.DAILY, 1), this::history, this::show);
         countdown = challenge.countdown();
         challenge.showIn(challengeDialog);
         countdown.post(updateCountdown);
@@ -160,88 +113,16 @@ final class PremiumHome {
         }
     }
 
-    private void missions() {
-        page("Daily Missions");
-        int day = app.today();
-        for (Progress.Mission mission : Progress.missions(day)) {
-            LinearLayout row = panel();
-            int count = progress.missionCount(day, mission);
-            boolean claimed = progress.claimed(day, mission);
-            row.addView(label(mission.title, 18, app.style().ink()));
-            ProgressBar meter = meter(mission.goal, count);
-            row.addView(meter, gap());
-            row.addView(label(count + " / " + mission.goal + "  ·  " + mission.reward + " coins", 13, app.style().gold()));
-            Button claim = action(claimed ? "Reward claimed" : "Claim Reward", () -> {
-                if (app.today() != day) { missions(); return; }
-                if (!progress.claim(day, mission)) return;
-                app.coinFeedback();
-                missions();
-                if (!app.reducedMotion) {
-                    content.setAlpha(.70f);
-                    content.animate().alpha(1f).setDuration(260).start();
-                }
-            }, count >= mission.goal && !claimed);
-            claim.setEnabled(count >= mission.goal && !claimed);
-            claim.setAlpha(claim.isEnabled() ? 1f : .56f);
-            row.addView(claim, gap());
-            content.addView(row, gap());
-        }
-    }
-
     void achievements() {
-        page("Achievements");
-        for (Progress.Achievement achievement : Progress.Achievement.values()) {
-            LinearLayout row = panel();
-            int count = Math.min(achievement.goal, progress.achievementCount(achievement));
-            boolean achieved = progress.achieved(achievement);
-            row.addView(label((achieved ? "✓  " : "") + achievement.title, 18, achieved ? app.style().gold() : app.style().ink()));
-            row.addView(label(achievement.description, 13, app.style().muted()));
-            row.addView(meter(achievement.goal, count), gap());
-            row.addView(label(count + " / " + achievement.goal + "  ·  " + achievement.reward + " coins", 13, app.style().gold()));
-            content.addView(row, gap());
-        }
+        Dialog achievementDialog = prepareDialog();
+        content = null;
+        new AchievementsPanel(app, progress, achievementDialog::dismiss, this::show).showIn(achievementDialog);
     }
 
     void settings() {
-        page("Settings");
-        content.addView(action(app.isLandscape() ? "Portrait mode" : "Landscape mode",
-                app::toggleOrientation, false), gap());
-        toggle("Sound effects", app.sound, checked -> { app.sound = checked; app.prefs.edit().putBoolean("sound", checked).apply(); });
-        toggle("Music", app.musicEnabled(), app::setMusic);
-        toggle("Vibration", app.haptics, checked -> { app.haptics = checked; app.prefs.edit().putBoolean("haptics", checked).apply(); });
-        toggle("Daily streak", progress.streakEnabled(), progress::setStreakEnabled);
-        toggle("Double-tap empty board to zoom", app.doubleTapZoom, checked -> {
-            app.doubleTapZoom = checked;
-            app.prefs.edit().putBoolean("doubleTapZoom", checked).apply();
-        });
-        toggle("High-contrast arrows", app.highContrast, checked -> {
-            app.highContrast = checked;
-            app.prefs.edit().putBoolean("highContrast", checked).apply();
-        });
-        toggle("Reduced motion", app.reducedMotion, checked -> {
-            app.reducedMotion = checked;
-            app.prefs.edit().putBoolean("reducedMotion", checked).apply();
-            settings();
-        });
-        toggle("Reduced effects", app.reducedEffects, checked -> {
-            ThemeManager.Selection selection = app.themeSelection();
-            app.applyThemeSelection(new ThemeManager.Selection(selection.theme(), selection.mode(),
-                    selection.customColor(), selection.boardStyle(), !checked));
-            settings();
-        });
-    }
-
-    private void toggle(String label, boolean value, java.util.function.Consumer<Boolean> change) {
-        Switch toggle = new Switch(app);
-        toggle.setText(label);
-        toggle.setTextColor(app.style().ink());
-        toggle.setTextSize(16);
-        toggle.setMinHeight(dp(52));
-        toggle.setPadding(dp(12), 0, dp(12), 0);
-        toggle.setBackground(surface(app.style().surface, app.style().border(), 12));
-        toggle.setChecked(value);
-        toggle.setOnCheckedChangeListener((button, checked) -> change.accept(checked));
-        content.addView(toggle, gap());
+        Dialog settingsDialog = prepareDialog();
+        content = null;
+        new SettingsPanel(app, progress).showIn(settingsDialog, this::show);
     }
 
     private Dialog prepareDialog() {
@@ -321,7 +202,7 @@ final class PremiumHome {
     private ProgressBar meter(int max, int value) {
         ProgressBar meter = new ProgressBar(app, null, android.R.attr.progressBarStyleHorizontal);
         meter.setMax(max);
-        meter.setProgress(value, !app.reducedMotion);
+        meter.setProgress(value, true);
         meter.setProgressTintList(ColorStateList.valueOf(app.style().accent));
         return meter;
     }

@@ -38,7 +38,7 @@ public final class Puzzle {
  private final boolean[] active; public final ArrayList<Arrow> arrows=new ArrayList<>();
  public static final String[] SHAPES={"Heart","Star","Butterfly","Diamond","Crescent","Rocket","Cat","Fish","Tree","Flower","Shield","Lightning","Hourglass","Crown","Bird","Ring","Kite","Mushroom","Cloud","Spiral", "Nova", "Twin Orbit", "Phoenix", "Labyrinth", "Figure Eight",
          "Square", "Hexagon", "Circle", "Dog", "Truck", "Car", "Cross", "Space Invader", "House", "Elephant", "Turtle", "Rabbit", "Castle",
-         "Airplane", "Sailboat", "Mountain", "Leaf", "Letter H", "Left Staircase", "Right Staircase"};
+         "Airplane", "Sailboat", "Mountain", "Leaf", "Letter H", "Left Staircase", "Right Staircase", "Panda"};
  private static final int ORIGINAL_SHAPES = 20;
  private static final int SHARED_SHAPES = 24;
  public final String name;

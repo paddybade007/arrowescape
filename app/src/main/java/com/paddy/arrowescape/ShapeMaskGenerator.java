@@ -51,8 +51,20 @@ final class ShapeMaskGenerator {
                     || a < .67 && y < -.65 && y > -.92;
             case 43 -> x < .97 && y > -.97 && x > -.98 + .17 * Math.max(0, Math.floor((y + .75) * 3));
             case 44 -> x > -.97 && y < .97 && x < .98 - .16 * Math.max(0, Math.floor((.80 - y) * 3));
+            case 45 -> panda(x, y);
             default -> Puzzle.mask(shape, x, y, 0);
         };
+    }
+
+    private static boolean panda(double x, double y) {
+        boolean head = ellipse(x, y, 0, .10, .78, .72);
+        boolean ears = ellipse(x, y, -.59, -.61, .25, .30)
+                || ellipse(x, y, .59, -.61, .25, .30);
+        boolean body = ellipse(x, y, 0, .73, .51, .30);
+        boolean eyes = ellipse(x, y, -.31, -.04, .12, .17)
+                || ellipse(x, y, .31, -.04, .12, .17);
+        boolean nose = ellipse(x, y, 0, .32, .09, .08);
+        return (head || ears || body) && !eyes && !nose;
     }
 
     private static boolean ellipse(double x, double y, double cx, double cy, double rx, double ry) {

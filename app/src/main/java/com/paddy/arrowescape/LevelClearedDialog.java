@@ -1,42 +1,34 @@
 package com.paddy.arrowescape;
 
+import android.animation.ValueAnimator;
 import android.app.Dialog;
-import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.Path;
-import android.graphics.RadialGradient;
-import android.graphics.RectF;
-import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
+import android.view.animation.LinearInterpolator;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.util.Locale;
+import java.util.Random;
+
 final class LevelClearedDialog {
-    private static final int WIDTH = 360;
-    private static final int HEIGHT = 386;
-    private static final int INK = 0xff182347;
-    private static final int BROWN = 0xff651d07;
+    private static final int SURFACE = 0xff19132f;
+    private static final int STAT_SURFACE = 0xff221a3c;
     private static final Typeface BOLD = Typeface.create("sans-serif", Typeface.BOLD);
 
     private final MainActivity app;
     private final Dialog dialog;
     private final Progress.Result result;
     private final int seconds, moves, mistakes, hints;
-    private FrameLayout panel;
-    private float scale;
     private boolean leaving;
 
     LevelClearedDialog(MainActivity app, Progress.Result result, int seconds,
@@ -57,64 +49,48 @@ final class LevelClearedDialog {
     }
 
     void show(Runnable onDismiss, Runnable replay, Runnable menu, Runnable next) {
-        android.content.res.Configuration config = app.getResources().getConfiguration();
-        int maxWidth = app.dp(Math.min(500, Math.max(1, config.screenWidthDp - 24)));
-        int availableHeight = app.dp(Math.max(1, config.screenHeightDp - 24));
-        int achievementsHeight = result.achievements.isEmpty() ? 0 : 40;
-        int height = HEIGHT + achievementsHeight;
-        int fittingWidth = availableHeight * WIDTH / height;
-        int width = Math.min(maxWidth, Math.max(app.dp(320), fittingWidth));
-        scale = width / (float) WIDTH;
+        boolean animate = !app.reducedEffects;
+        LinearLayout panel = column();
+        panel.setPadding(app.dp(16), app.dp(18), app.dp(16), app.dp(16));
 
-        panel = new FrameLayout(app);
-        panel.addView(new Artwork(achievementsHeight), new FrameLayout.LayoutParams(width, px(height)));
+        Confetti confetti = animate ? new Confetti(app) : null;
+        FrameLayout header = confetti == null ? new FrameLayout(app) : confetti;
+        LinearLayout heading = column();
+        add(heading, label("Congratulations!", 15, PopupChrome.CYAN, true), 0);
+        add(heading, label("Level Cleared!", 30, PopupChrome.WHITE, true), 2);
+        add(heading, rating(), 6);
+        header.addView(heading, new FrameLayout.LayoutParams(-1, -2));
+        add(panel, header, 0);
 
-        TextView heading = label("Congratulations!", 22, Color.WHITE, 68, 50, 224, 33);
-        heading.setShadowLayer(px(2), 0, px(2), 0xff77052f);
-        label("Level Cleared!", 20, 0xff210e68, 130, 101, 170, 29).setGravity(Gravity.CENTER_VERTICAL);
+        String reward = result.earned > 0 ? "+" + result.earned + " coins" : "Best reward already earned";
+        add(panel, label(reward, 14, PopupChrome.GOLD, true), 6);
 
-        View rating = new View(app);
-        rating.setContentDescription(result.stars + " out of 3 stars");
-        rating.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        place(rating, 96, 132, 168, 50);
-        boolean earnedCoins = result.earned > 0;
-        String reward = earnedCoins ? "+" + result.earned + " coins" : "Best reward\nalready earned";
-        TextView rewardLabel = label(reward, earnedCoins ? 17 : 10, BROWN, 152, 188, 94, 26);
-        rewardLabel.setGravity(Gravity.CENTER_VERTICAL);
-        if (!earnedCoins) {
-            rewardLabel.setSingleLine(false);
-            rewardLabel.setMaxLines(2);
-        }
-
-        stat(18, seconds + "s", "");
-        stat(99, Integer.toString(moves), "moves");
-        stat(181, Integer.toString(mistakes), "mistakes");
-        stat(263, Integer.toString(hints), "hints");
+        LinearLayout stats = new LinearLayout(app);
+        stats.setPadding(app.dp(4), app.dp(10), app.dp(4), app.dp(10));
+        stats.setBackground(PopupChrome.surface(app, 16, 0xff62528f, STAT_SURFACE));
+        stat(stats, seconds + "s", "Time");
+        stat(stats, Integer.toString(moves), "Moves");
+        stat(stats, Integer.toString(mistakes), "Mistakes");
+        stat(stats, Integer.toString(hints), "Hints");
+        add(panel, stats, 16);
 
         String best = result.best ? "New personal best" : "Personal best";
-        label(best + " : " + result.bestSeconds + "s", 13, BROWN, 111, 292, 173, 25)
-                .setGravity(Gravity.CENTER_VERTICAL);
-        if (achievementsHeight != 0) {
-            TextView unlocked = label("Unlocked · " + result.achievements, 11, INK, 24, 320, 312, 38);
-            unlocked.setSingleLine(false);
-            unlocked.setMaxLines(3);
+        add(panel, label(best + " · " + result.bestSeconds + "s", 13, PopupChrome.MUTED, false), 10);
+        if (!result.achievements.isEmpty()) {
+            add(panel, label("Unlocked · " + result.achievements, 13, PopupChrome.GOLD, false), 6);
         }
 
-        int buttonTop = 322 + achievementsHeight;
-        int buttonWidth = next == null ? 154 : 104;
-        action("REPLAY", R.drawable.ic_restart, 14, buttonTop, buttonWidth,
-                0xff420e8a, 0xfffaf1ff, 0xffcaa7ff, 0xff8443da, replay);
-        action("MENU", R.drawable.ic_home_home, next == null ? 192 : 128, buttonTop, buttonWidth,
-                0xff144a87, 0xfff4fbff, 0xffacceff, 0xff416faf, menu);
-        if (next != null) {
-            action("NEXT", R.drawable.ic_home_play, 242, buttonTop, buttonWidth,
-                    Color.WHITE, 0xff55c900, 0xff088200, 0xff237705, next);
-        }
+        LinearLayout actions = new LinearLayout(app);
+        action(actions, "Replay", next == null, replay);
+        action(actions, "Menu", false, menu);
+        if (next != null) action(actions, "Next", true, next);
+        add(panel, actions, 16);
 
         ScrollView scroll = new ScrollView(app);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        scroll.addView(panel, new ScrollView.LayoutParams(width, px(height)));
+        scroll.setBackground(PopupChrome.surface(app, 26, PopupChrome.VIOLET, SURFACE));
+        scroll.addView(panel);
         dialog.setContentView(scroll);
         dialog.setOnDismissListener(closed -> onDismiss.run());
         Window window = dialog.getWindow();
@@ -124,424 +100,183 @@ final class LevelClearedDialog {
             window.setDimAmount(.68f);
             window.setWindowAnimations(0);
         }
+        if (animate) {
+            scroll.setAlpha(0f);
+            scroll.setTranslationY(app.dp(12));
+        }
         dialog.show();
-        if (window != null) window.setLayout(width, Math.min(px(height), availableHeight));
-
-        if (!app.reducedMotion && !app.reducedEffects) {
-            panel.setAlpha(.65f);
-            panel.setScaleX(.97f);
-            panel.setScaleY(.97f);
-            panel.animate().alpha(1).scaleX(1).scaleY(1).setDuration(220).start();
+        if (window != null) {
+            int screenWidth = app.getResources().getConfiguration().screenWidthDp;
+            window.setLayout(app.dp(Math.min(400, Math.max(1, screenWidth - 24))), -2);
+        }
+        if (confetti != null) {
+            scroll.animate().alpha(1f).translationY(0f).setDuration(220).start();
+            confetti.start();
         }
     }
 
-    private void stat(int x, String number, String unit) {
-        if (unit.isEmpty()) {
-            TextView time = label(number, 15, INK, x, 249, 82, 26);
-            time.setContentDescription("Time, " + seconds + " seconds");
-            return;
+    private LinearLayout rating() {
+        LinearLayout stars = new LinearLayout(app);
+        stars.setGravity(Gravity.CENTER);
+        stars.setContentDescription(String.format(Locale.getDefault(), "%d out of 3 stars", result.stars));
+        stars.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        for (int i = 0; i < 3; i++) {
+            boolean earned = i < result.stars;
+            TextView star = label(earned ? "★" : "☆", 27,
+                    earned ? PopupChrome.GOLD : PopupChrome.MUTED, true);
+            star.setPadding(app.dp(3), 0, app.dp(3), 0);
+            star.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            stars.addView(star);
         }
-        TextView value = label(number, 15, INK, x, 246, 82, 18);
-        value.setContentDescription(number + " " + unit);
-        label(unit, 11, INK, x, 262, 82, 14)
-                .setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return stars;
     }
 
-    private TextView label(String value, int size, int color, int x, int y, int w, int h) {
-        TextView view = new TextView(app);
-        view.setText(value);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * scale);
-        view.setTextColor(color);
-        view.setTypeface(BOLD);
-        view.setGravity(Gravity.CENTER);
-        view.setIncludeFontPadding(false);
-        view.setSingleLine(true);
-        place(view, x, y, w, h);
-        return view;
+    private void stat(LinearLayout row, String value, String title) {
+        LinearLayout cell = column();
+        cell.setPadding(app.dp(2), 0, app.dp(2), 0);
+        cell.setGravity(Gravity.CENTER);
+        cell.setContentDescription(title + ", " + value);
+        cell.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        TextView number = label(value, 16, PopupChrome.WHITE, true);
+        TextView caption = label(title, 12, PopupChrome.MUTED, false);
+        number.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        add(cell, number, 0);
+        add(cell, caption, 2);
+        row.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
     }
 
-    private void action(String title, int icon, int x, int y, int width,
-                        int ink, int top, int bottom, int border, Runnable run) {
+    private void action(LinearLayout row, String title, boolean primary, Runnable run) {
         Button button = new Button(app);
         button.setText(title);
-        button.setTextColor(ink);
-        button.setTextSize(TypedValue.COMPLEX_UNIT_PX, 13 * scale);
+        button.setAllCaps(false);
+        button.setTextSize(14);
+        button.setTextColor(primary ? SURFACE : PopupChrome.WHITE);
         button.setTypeface(BOLD);
-        button.setLetterSpacing(0);
-        button.setStateListAnimator(null);
         button.setMinWidth(0);
         button.setMinimumWidth(0);
-        button.setMinHeight(0);
-        button.setMinimumHeight(0);
-        button.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        button.setSingleLine(true);
-        GradientDrawable face = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{top, bottom});
-        face.setCornerRadius(px(14));
-        face.setStroke(Math.max(1, px(1.4f)), border);
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22000000),
-                new android.graphics.drawable.InsetDrawable(face, 0, px(8), 0, px(5)), null));
-        int contentWidth = (int) Math.ceil(button.getPaint().measureText(title));
-        Drawable glyph = app.getDrawable(icon);
-        if (glyph != null) {
-            glyph = glyph.mutate();
-            glyph.setTint(ink);
-            glyph.setBounds(0, 0, px(16), px(16));
-            button.setCompoundDrawablesRelative(glyph, null, null, null);
-            button.setCompoundDrawablePadding(px(5));
-            contentWidth += px(16) + px(5);
-        }
-        int startPadding = Math.max(px(4), (px(width) - contentWidth) / 2);
-        button.setPaddingRelative(startPadding, px(3), 0, 0);
-        if (!app.reducedMotion) app.applyPressFeedback(button);
+        button.setMinHeight(app.dp(48));
+        button.setMinimumHeight(app.dp(48));
+        button.setPadding(app.dp(4), app.dp(8), app.dp(4), app.dp(8));
+        button.setStateListAnimator(null);
+        button.setBackground(primary
+                ? PopupChrome.primary(app, 14, 0xffa0f8ff, PopupChrome.CYAN, 0xff70bcff)
+                : PopupChrome.action(app, 14, 0xff75629d, STAT_SURFACE));
+        app.applyPressFeedback(button);
         button.setOnClickListener(view -> {
             if (leaving) return;
             leaving = true;
             dismiss();
             run.run();
         });
-        place(button, x, y, width, 49);
+        LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(0, -2, 1);
+        if (row.getChildCount() != 0) layout.setMarginStart(app.dp(8));
+        row.addView(button, layout);
     }
 
-    private void place(View child, int x, int y, int width, int height) {
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(px(width), px(height));
-        params.leftMargin = px(x);
-        params.topMargin = px(y);
-        panel.addView(child, params);
+    private LinearLayout column() {
+        LinearLayout layout = new LinearLayout(app);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        return layout;
     }
 
-    private int px(float value) {
-        return Math.round(value * scale);
+    private TextView label(String text, int size, int color, boolean bold) {
+        TextView view = new TextView(app);
+        view.setText(text);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        if (bold) view.setTypeface(BOLD);
+        view.setGravity(Gravity.CENTER);
+        return view;
     }
 
-    /** Static artwork shares the layout's coordinate system and scales with the dialog. */
-    private final class Artwork extends View {
-        private static final int GOLD_EDGE = 0xffcf6c00;
-        private static final int GOLD_LIGHT = 0xfffff38c;
-        private static final int GOLD = 0xffffbd10;
+    private void add(LinearLayout parent, View child, int spacing) {
+        LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(-1, -2);
+        layout.topMargin = app.dp(spacing);
+        parent.addView(child, layout);
+    }
+
+    private static final class Confetti extends FrameLayout {
+        private static final int[] COLORS = {
+                PopupChrome.CYAN, PopupChrome.GOLD, 0xfffa77b9, 0xffb390ff, 0xff7df2a9
+        };
+
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path shape = new Path();
-        private final RectF bounds = new RectF();
-        private final int extraHeight;
+        private final Particle[] particles = new Particle[36];
+        private final float density;
+        private ValueAnimator animator;
+        private float progress;
 
-        Artwork(int extraHeight) {
+        Confetti(MainActivity app) {
             super(app);
-            this.extraHeight = extraHeight;
-            setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            density = getResources().getDisplayMetrics().density;
+            setWillNotDraw(false);
+            Random random = new Random();
+            for (int i = 0; i < particles.length; i++) {
+                particles[i] = new Particle(i, random);
+            }
+        }
+
+        void start() {
+            animator = ValueAnimator.ofFloat(0f, 1f);
+            animator.setDuration(1500);
+            animator.setInterpolator(new LinearInterpolator());
+            animator.addUpdateListener(value -> {
+                progress = (float) value.getAnimatedValue();
+                invalidate();
+            });
+            animator.start();
         }
 
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            canvas.save();
-            canvas.scale(getWidth() / (float) WIDTH, getHeight() / (float) (HEIGHT + extraHeight));
-            panelBackground(canvas);
-            decorations(canvas);
-            ribbon(canvas);
-            trophy(canvas);
-            checkmark(canvas);
-            for (int index = 0; index < 3; index++) {
-                star(canvas, 123 + index * 57, index == 1 ? 151 : 154, 22, index < result.stars);
-            }
-            badges(canvas);
-            statIcons(canvas);
-            canvas.restore();
-        }
-
-        private void panelBackground(Canvas c) {
-            box(c, 2, 71, 358, 386 + extraHeight, 27, 0x44301870, 0x44301870, 0);
-            box(c, 1, 69, 359, 383 + extraHeight, 27, 0xffb887fb, 0xffe6ddff, 0xffffd057);
-            glow(c, 180, 233, 222, 0xffffffff, 0x00ffffff);
-            outlineBox(c, 3, 71, 357, 381 + extraHeight, 25, 0xfffef2bb, .8f);
-            box(c, 14, 222, 346, 281, 15, 0xffeeecfa, 0xffe6e4f5, 0xffc9c3de);
-            outlineBox(c, 15, 223, 345, 280, 14, 0xaaffffff, .75f);
-            for (int x : new int[]{99, 180, 269}) {
-                line(c, x, 229, x, 274, 0xffc4beda, .8f);
-            }
-        }
-
-        private void decorations(Canvas c) {
-            int[] colors = {0xfff82f79, 0xffffb81a, 0xff21b8ee, 0xff75ca19, 0xffde34c7};
-            int[][] pieces = {
-                    {31, 104, -35, 0}, {21, 134, 30, 1}, {55, 156, -26, 1},
-                    {65, 137, 45, 2}, {35, 175, -54, 2}, {63, 191, 66, 1},
-                    {327, 93, -52, 1}, {294, 132, 45, 3}, {320, 138, -50, 0},
-                    {328, 165, 40, 4}, {306, 182, 32, 1}
-            };
-            for (int[] piece : pieces) {
-                c.save();
-                c.rotate(piece[2], piece[0], piece[1]);
-                shape.reset();
-                shape.moveTo(piece[0] - 5, piece[1] - 2);
-                shape.quadTo(piece[0], piece[1] + 1, piece[0] + 5, piece[1] - 2);
-                shape.lineTo(piece[0] + 5, piece[1] + 2);
-                shape.quadTo(piece[0], piece[1] + 5, piece[0] - 5, piece[1] + 2);
-                shape.close();
-                fill(c, shape, colors[piece[3]]);
-                c.restore();
-            }
-            for (int[] point : new int[][]{{19, 94}, {35, 88}, {50, 119}, {85, 171},
-                    {275, 163}, {331, 116}, {320, 86}, {82, 45}}) {
-                sparkle(c, point[0], point[1], 2.6f, 0xffffffff);
-            }
-        }
-
-        private void ribbon(Canvas c) {
-            glow(c, 180, 33, 64, 0x99fff2a3, 0x00fff2a3);
-            for (int side : new int[]{1, -1}) {
-                c.save();
-                if (side < 0) {
-                    c.translate(WIDTH, 0);
-                    c.scale(-1, 1);
+            if (progress <= 0f || progress >= 1f) return;
+            for (Particle particle : particles) {
+                float time = (progress - particle.delay) / (1f - particle.delay);
+                if (time <= 0f) continue;
+                float x = (.5f + particle.side * (particle.origin + particle.spread * time)) * getWidth();
+                float y = (.68f - particle.lift * time + 1.8f * time * time) * getHeight();
+                float fade = Math.min(1f, Math.min(time * 12f, (1f - time) * 2.8f));
+                float size = particle.size * density;
+                paint.setColor(particle.color);
+                paint.setAlpha(Math.round(255f * fade));
+                if (particle.round) {
+                    canvas.drawCircle(x, y, size * .56f, paint);
+                } else {
+                    canvas.save();
+                    canvas.rotate(particle.spin * time, x, y);
+                    canvas.drawRoundRect(x - size, y - size * .44f, x + size, y + size * .44f,
+                            density, density, paint);
+                    canvas.restore();
                 }
-                line(c, 119, 53, 126, 18, 0xffde8c04, 2);
-                for (int i = 0; i < 3; i++) {
-                    leaf(c, 122 - i * 2, 24 + i * 10, -15 - i * 19);
-                    leaf(c, 129 - i * 2, 29 + i * 8, 35);
-                }
-                polygon(49, 78, 87, 67, 106, 94, 100, 100, 57, 112, 61, 93);
-                shade(c, shape, 71, 112, 0xffed2881, 0xff8b084a, 0xffffb335, 1.7f);
-                polygon(70, 92, 103, 88, 106, 98, 81, 105);
-                fill(c, shape, 0xff8d0645);
-                c.restore();
-            }
-            shape.reset();
-            shape.moveTo(72, 62);
-            shape.cubicTo(82, 39, 278, 39, 288, 62);
-            shape.lineTo(278, 98);
-            shape.cubicTo(239, 80, 121, 80, 82, 98);
-            shape.close();
-            shade(c, shape, 45, 98, 0xffff5a51, 0xffb4004d, 0xffffc445, 1.8f);
-            sparkle(c, 88, 63, 3, 0xffffe8a3);
-            sparkle(c, 90, 82, 2.5f, 0xffffe8a3);
-            sparkle(c, 272, 63, 3, 0xffffe8a3);
-            sparkle(c, 270, 82, 2.5f, 0xffffe8a3);
-        }
-
-        private void leaf(Canvas c, float x, float y, float tilt) {
-            c.save();
-            c.rotate(tilt, x, y);
-            shape.reset();
-            shape.moveTo(x, y - 9);
-            shape.quadTo(x + 7, y - 2, x, y + 7);
-            shape.quadTo(x - 6, y - 1, x, y - 9);
-            shade(c, shape, y - 9, y + 7, GOLD_LIGHT, 0xffe48a00, 0, 0);
-            c.restore();
-        }
-
-        private void trophy(Canvas c) {
-            glow(c, 180, 15, 42, 0xbdfff9ac, 0x00fff9ac);
-            for (int side : new int[]{1, -1}) {
-                c.save();
-                if (side < 0) {
-                    c.translate(WIDTH, 0);
-                    c.scale(-1, 1);
-                }
-                shape.reset();
-                shape.moveTo(159, 15);
-                shape.cubicTo(142, 6, 136, 15, 145, 30);
-                shape.quadTo(151, 39, 163, 38);
-                stroke(c, shape, 0xff9e4000, 5.2f);
-                stroke(c, shape, 0xffffcc2d, 2.9f);
-                c.restore();
-            }
-            shape.reset();
-            shape.moveTo(175, 38);
-            shape.quadTo(179, 51, 169, 52);
-            shape.quadTo(166, 53, 168, 56);
-            shape.lineTo(192, 56);
-            shape.quadTo(194, 53, 191, 52);
-            shape.quadTo(181, 51, 185, 38);
-            shape.close();
-            shade(c, shape, 39, 56, GOLD_LIGHT, 0xfff49800, GOLD_EDGE, 1.1f);
-
-            shape.reset();
-            shape.moveTo(154, 10);
-            shape.quadTo(154, 39, 176, 43);
-            shape.quadTo(180, 44, 184, 43);
-            shape.quadTo(206, 39, 206, 10);
-            shape.close();
-            paint.setColor(Color.WHITE);
-            paint.setShader(new LinearGradient(154, 17, 206, 32,
-                    new int[]{0xffdf7a00, 0xffffee65, 0xffffcd1a, 0xffed8300}, null, Shader.TileMode.CLAMP));
-            c.drawPath(shape, paint);
-            paint.setShader(null);
-            stroke(c, shape, GOLD_EDGE, 1.4f);
-            oval(c, 153, 3, 207, 14, 0xffffc628);
-            bounds.set(153, 3, 207, 14);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(1.3f);
-            paint.setColor(0xfffff1a0);
-            c.drawOval(bounds, paint);
-            paint.setStyle(Paint.Style.FILL);
-            oval(c, 160, 14, 165, 24, 0xbbfffad2);
-            star(c, 180, 25, 10, true);
-        }
-
-        private void checkmark(Canvas c) {
-            glow(c, 114, 116, 12, 0x444b2267, 0x004b2267);
-            shape.reset();
-            shape.addCircle(114, 115, 10, Path.Direction.CW);
-            shade(c, shape, 105, 125, 0xff65dc00, 0xff068810, 0xff319e16, .9f);
-            shape.reset();
-            shape.moveTo(109.5f, 115);
-            shape.lineTo(113, 118.5f);
-            shape.lineTo(119, 111.5f);
-            stroke(c, shape, Color.WHITE, 2.7f);
-        }
-
-        private void star(Canvas c, float x, float y, float radius, boolean earned) {
-            if (earned && radius > 15) glow(c, x, y, radius * 1.8f, 0xdffff184, 0x00ffe37c);
-            shape.reset();
-            for (int i = 0; i < 10; i++) {
-                double angle = -Math.PI / 2 + Math.PI * i / 5;
-                float length = i % 2 == 0 ? radius : radius * .53f;
-                float pointX = x + (float) Math.cos(angle) * length;
-                float pointY = y + (float) Math.sin(angle) * length;
-                if (i == 0) shape.moveTo(pointX, pointY);
-                else shape.lineTo(pointX, pointY);
-            }
-            shape.close();
-            shade(c, shape, y - radius, y + radius, earned ? GOLD_LIGHT : 0xfff1e8f9,
-                    earned ? GOLD : 0xffbeb0d6, earned ? GOLD_EDGE : 0xff8d7eaa, radius * .09f);
-            if (earned) {
-                polygon(x, y - radius * .84f, x + radius * .14f, y - radius * .20f,
-                        x + radius * .76f, y - radius * .20f, x, y + radius * .02f,
-                        x - radius * .73f, y - radius * .20f, x - radius * .16f, y - radius * .24f);
-                fill(c, shape, 0x77fffbbb);
             }
         }
 
-        private void badges(Canvas c) {
-            box(c, 110, 188, 250, 215, 13, 0xfffff4cf, 0xffffe09b, 0xffedc266);
-            coin(c, 133, 206);
-            coin(c, 133, 202);
-            coin(c, 137, 197);
-            coin(c, 144, 207);
-            coin(c, 144, 203);
-
-            glow(c, 181, 306, 116, 0x38ffda65, 0x00ffda65);
-            box(c, 73, 291, 287, 318, 13, 0xfffff5ca, 0xffffd880, 0xffedc266);
-            sparkle(c, 61, 306, 3.5f, 0xfff4ae0e);
-            sparkle(c, 66, 299, 3, 0xffffc433);
-            sparkle(c, 295, 300, 3.5f, 0xffffbd21);
-            sparkle(c, 301, 307, 2.8f, 0xfff4ae0e);
-            polygon(91, 301, 95, 304, 99, 297, 103, 304, 108, 301, 106, 312, 93, 312);
-            shade(c, shape, 297, 312, GOLD_LIGHT, 0xffffa000, GOLD_EDGE, 1);
-            line(c, 93, 309, 106, 309, 0xffffe387, .9f);
-            for (int[] point : new int[][]{{91, 301}, {99, 297}, {108, 301}}) {
-                oval(c, point[0] - 1.3f, point[1] - 1.3f, point[0] + 1.3f, point[1] + 1.3f,
-                        0xffe58b00);
+        @Override protected void onDetachedFromWindow() {
+            if (animator != null) {
+                animator.removeAllUpdateListeners();
+                animator.cancel();
+                animator = null;
             }
+            super.onDetachedFromWindow();
         }
+    }
 
-        private void coin(Canvas c, int x, int y) {
-            oval(c, x - 6, y - 3, x + 6, y + 4, 0xffb65b00);
-            oval(c, x - 6, y - 4, x + 6, y + 2.6f, 0xffffac00);
-            oval(c, x - 4, y - 3, x + 4, y + 1.2f, 0xffffd648);
-            oval(c, x - 1.8f, y - 2.1f, x + 1.8f, y + .5f, 0xffffec8b);
-        }
+    private static final class Particle {
+        final int side, color;
+        final boolean round;
+        final float origin, spread, lift, delay, spin, size;
 
-        private void statIcons(Canvas c) {
-            int purple = 0xff6227b3;
-            oval(c, 51, 232, 67, 248, purple);
-            oval(c, 53.5f, 234.5f, 64.5f, 245.5f, 0xfff6efff);
-            line(c, 59, 234, 59, 240, purple, 1.5f);
-            line(c, 59, 240, 63, 240, purple, 1.5f);
-            line(c, 57.5f, 230, 60.5f, 230, purple, 2.2f);
-            line(c, 64, 232, 65.5f, 231, purple, 1.8f);
-
-            polygon(137, 233, 142, 233, 142, 230, 148, 235, 142, 240, 142, 237, 137, 237);
-            shade(c, shape, 230, 240, 0xfff45fec, 0xffa21ead, 0, 0);
-            polygon(142, 239, 137, 239, 137, 236, 131, 241, 137, 246, 137, 243, 142, 243);
-            shade(c, shape, 236, 246, 0xffe956dd, 0xff81168e, 0, 0);
-
-            line(c, 217, 233, 227, 243, 0xffc3252f, 4);
-            line(c, 227, 233, 217, 243, 0xffc3252f, 4);
-            line(c, 217, 232, 227, 242, 0xffff4f56, 2.7f);
-            line(c, 227, 232, 217, 242, 0xffff4f56, 2.7f);
-
-            shape.reset();
-            shape.moveTo(302, 243);
-            shape.cubicTo(302, 240, 299, 239, 299, 235);
-            shape.cubicTo(299, 227, 311, 227, 311, 235);
-            shape.cubicTo(311, 239, 308, 240, 308, 243);
-            shape.close();
-            shade(c, shape, 229, 244, GOLD_LIGHT, GOLD, GOLD_EDGE, 1);
-            line(c, 303, 244, 307, 244, 0xffb76813, 2);
-            line(c, 304, 246, 306, 246, 0xff945221, 1.6f);
-        }
-
-        private void box(Canvas c, float l, float t, float r, float b, float radius,
-                         int top, int bottom, int border) {
-            bounds.set(l, t, r, b);
-            shape.reset();
-            shape.addRoundRect(bounds, radius, radius, Path.Direction.CW);
-            shade(c, shape, t, b, top, bottom, border, 1.6f);
-        }
-
-        private void outlineBox(Canvas c, float l, float t, float r, float b, float radius,
-                                int color, float width) {
-            bounds.set(l, t, r, b);
-            shape.reset();
-            shape.addRoundRect(bounds, radius, radius, Path.Direction.CW);
-            stroke(c, shape, color, width);
-        }
-
-        private void polygon(float... points) {
-            shape.reset();
-            shape.moveTo(points[0], points[1]);
-            for (int i = 2; i < points.length; i += 2) shape.lineTo(points[i], points[i + 1]);
-            shape.close();
-        }
-
-        private void sparkle(Canvas c, float x, float y, float size, int color) {
-            polygon(x, y - size, x + size * .32f, y - size * .25f, x + size, y,
-                    x + size * .32f, y + size * .25f, x, y + size,
-                    x - size * .32f, y + size * .25f, x - size, y, x - size * .32f, y - size * .25f);
-            fill(c, shape, color);
-        }
-
-        private void shade(Canvas c, Path path, float top, float bottom, int light, int dark,
-                           int border, float width) {
-            paint.setColor(Color.WHITE);
-            paint.setShader(new LinearGradient(0, top, 0, bottom, light, dark, Shader.TileMode.CLAMP));
-            c.drawPath(path, paint);
-            paint.setShader(null);
-            if (width > 0) stroke(c, path, border, width);
-        }
-
-        private void fill(Canvas c, Path path, int color) {
-            paint.setColor(color);
-            c.drawPath(path, paint);
-        }
-
-        private void stroke(Canvas c, Path path, int color, float width) {
-            paint.setColor(color);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(width);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setStrokeJoin(Paint.Join.ROUND);
-            c.drawPath(path, paint);
-            paint.setStyle(Paint.Style.FILL);
-        }
-
-        private void glow(Canvas c, float x, float y, float radius, int center, int edge) {
-            paint.setColor(Color.WHITE);
-            paint.setShader(new RadialGradient(x, y, radius, center, edge, Shader.TileMode.CLAMP));
-            c.drawCircle(x, y, radius, paint);
-            paint.setShader(null);
-        }
-
-        private void oval(Canvas c, float l, float t, float r, float b, int color) {
-            paint.setColor(color);
-            c.drawOval(l, t, r, b, paint);
-        }
-
-        private void line(Canvas c, float x, float y, float endX, float endY, int color, float width) {
-            paint.setColor(color);
-            paint.setStrokeWidth(width);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            c.drawLine(x, y, endX, endY, paint);
+        Particle(int index, Random random) {
+            side = index % 2 == 0 ? 1 : -1;
+            color = Confetti.COLORS[index % Confetti.COLORS.length];
+            round = index % 3 == 0;
+            origin = .24f + random.nextFloat() * .10f;
+            spread = .08f + random.nextFloat() * .26f;
+            lift = 1.05f + random.nextFloat() * .95f;
+            delay = random.nextFloat() * .22f;
+            spin = side * (150f + random.nextFloat() * 430f);
+            size = 2f + random.nextFloat() * 2.4f;
         }
     }
 }
